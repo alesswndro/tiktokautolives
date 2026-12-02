@@ -32,19 +32,30 @@ A câmera foi montada pra live **vertical**, respeitando as áreas que o TikTok 
 
 No LIVE Studio/OBS, capture só a área do jogo em pé e estique pra tela toda.
 
-## Danças em alta
+## Como a pista funciona
 
-Os presentes trocam pra próxima dança da lista `SPECIAL_DANCES` (no começo do script). Pra colocar as trends:
+- **Entrar:** a pessoa digita `!rbx SeuNick` no chat e o avatar entra (12 vagas, `MAX_DANCERS`).
+- **Quem entrou só comentando** sai depois de 2 minutos sem interagir. Com a pista cheia, novos comentários esperam vaga.
+- **Quem manda presente** tem **lugar garantido**: entra mesmo com a pista cheia (sai quem entrou de graça há mais tempo parado), ganha 🌹 e destaque rosa no nome, e fica 10 minutos.
 
-1. No **Marketplace** do Roblox, ache o emote (categoria Animações > Emotes).
-2. Copie o número da URL: `roblox.com/catalog/`**`NUMERO`**`/nome`.
-3. Adicione na lista: `{ name = "Nome da trend", emoteId = NUMERO },`
+## Presentes e danças
 
-Emotes criados pelo próprio Roblox carregam direto. Emotes de **outros criadores** o Roblox não deixa carregar direto; nesse caso o script tenta o **plano B** (equipa o emote no avatar e usa `PlayEmote`). A janela **Output** mostra o que aconteceu:
+No começo do script `PistaDeDanca`:
 
-- `Emote '...' carregado` → funcionou direto
-- `Plano B funcionou` → funcionou pelo plano B
-- `Plano B: PlayEmote recusou` → o Roblox bloqueou esse emote; o presente usa uma dança padrão no lugar
+- `FREE_DANCE`: a dança de quem entra comentando.
+- `GIFT_DANCES`: cada presente faz uma dança. Em `gifts` vai o **nome** do presente (inglês e/ou português) ou o **ID** (número). O painel mostra nome, moedas e ID de cada presente que chega, inclusive na live real.
+- Pra usar um emote do Marketplace: copie o número da URL (`roblox.com/catalog/`**`NUMERO`**`/nome`) e use `emoteId = NUMERO`.
+
+Emotes de outros criadores usam o **plano B** (equipa o emote no avatar e usa `PlayEmote`). O Output mostra `Plano B funcionou` ou o motivo de ter falhado.
+
+## Pódio
+
+O maior prêmio. Configurado em `PODIUM` no começo do script:
+
+- `gifts`: nome ou ID do presente do pódio. `minDiamonds`: ou qualquer presente a partir desse valor.
+- O pódio (bolo de 3 andares com lâmpadas) sobe do chão no fundo da pista, com jatos de fogo e chuva de brilho.
+- A **câmera vai até a pessoa por 5 segundos** enquanto sobe (`focusSeconds`) e volta pra pista toda.
+- A pessoa fica lá em cima por `seconds` (60). Se outra pessoa mandar, entra na fila; se a mesma mandar de novo, ganha mais tempo.
 
 ## Problemas comuns
 

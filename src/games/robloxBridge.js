@@ -92,10 +92,10 @@ export class RobloxBridgeGame {
     return 0;
   }
 
-  handleGift(user, giftName, diamonds, count) {
+  handleGift(user, giftName, diamonds, count, giftId = null) {
     if (!this.running) return;
     // quem manda presente sem ter registrado nick entra com avatar padrão
-    this.push({ type: 'gift', tiktokId: user.uniqueId, tiktokNick: user.nickname, giftName, diamonds, count });
+    this.push({ type: 'gift', tiktokId: user.uniqueId, tiktokNick: user.nickname, giftName, giftId, diamonds, count });
     this.onState({ type: 'roblox:gift', user, giftName, count, total: diamonds * count });
   }
 

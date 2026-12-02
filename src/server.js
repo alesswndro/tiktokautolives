@@ -91,10 +91,10 @@ function onChat(user, comment) {
   }
 }
 
-function onGift(user, giftName, diamonds, count) {
-  broadcast({ type: 'gift', user, giftName, count, diamonds });
+function onGift(user, giftName, diamonds, count, giftId = null) {
+  broadcast({ type: 'gift', user, giftName, count, diamonds, giftId });
   music.handleGift(user, diamonds, count);
-  if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count);
+  if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count, giftId);
   // Jogos sem regra própria de presente: 1 diamante = 1 ponto no ranking
   const bonus = Math.max(1, diamonds * count);
   leaderboard.add(user, bonus);
@@ -138,7 +138,7 @@ async function connectTikTok(username) {
   connection.on(WebcastEvent.GIFT, d => {
     // Presentes em sequência (giftType 1) só contam quando a sequência termina
     if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
-    onGift(toUser(d.user), d.giftDetails?.giftName || 'Presente', d.giftDetails?.diamondCount || 1, d.repeatCount || 1);
+    onGift(toUser(d.user), d.giftDetails?.giftName || 'Presente', d.giftDetails?.diamondCount || 1, d.repeatCount || 1, d.giftId ?? null);
   });
   connection.on(WebcastEvent.LIKE, d => {
     setStatus({ likes: d.totalLikeCount ?? status.likes });
@@ -198,7 +198,7 @@ function simTick() {
   const r = Math.random();
   if (r < 0.06) {
     // maioria rosas, de vez em quando presente maior
-    const [giftName, diamonds] = pick([['Rosa', 1], ['Rosa', 1], ['Rosa', 1], ['Rosquinha', 30], ['Chapéu', 99], ['Leão', 100]]);
+    const [giftName, diamonds] = pick([['Rose', 1], ['Rose', 1], ['Rose', 1], ['Donut', 30], ['Presente grande', 99]]);
     return onGift(user, giftName, diamonds, 1);
   }
   if (r < 0.2) return onLike(user, 1 + Math.floor(Math.random() * 5));
@@ -242,7 +242,7 @@ function handleCommand(cmd) {
     case 'sim:start': return startSimulator();
     case 'sim:stop': return stopSimulator();
     case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
-    case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rosa', Number(cmd.diamonds) || 1, 1);
+    case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rose', Number(cmd.diamonds) || 1, 1);
     case 'music:next': return music.next();
     case 'music:ended': return music.ended(cmd.id);
     case 'music:volume': return music.setVolume(cmd.volume);

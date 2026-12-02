@@ -63,8 +63,9 @@
     <button onclick="send({action:'sim:start'})">Ligar espectadores falsos</button>
     <button onclick="send({action:'sim:stop'})">Desligar</button>
     <div style="margin-top:6px">Presente como "Você (teste)":
-      <button onclick="send({action:'sim:gift',giftName:'Rosa',diamonds:1})">🌹 Rosa (1)</button>
-      <button onclick="send({action:'sim:gift',giftName:'Chapéu',diamonds:10})">👑 10</button>
+      <button onclick="send({action:'sim:gift',giftName:'Rose',diamonds:1})">🌹 Rosa (1)</button>
+      <button onclick="send({action:'sim:gift',giftName:'Donut',diamonds:30})">🍩 Donut (30)</button>
+      <button onclick="send({action:'sim:gift',giftName:'Presente grande',diamonds:99})">🏆 Pódio (99)</button>
       <button onclick="send({action:'sim:gift',giftName:'Leão',diamonds:100})">⭐ 100</button>
     </div>
     <div class="row" style="margin-top:8px"><input id="msg" placeholder="Mandar msg como espectador" onkeydown="if(event.key==='Enter'){send({action:'sim:chat',text:msg.value});msg.value=''}"></div>
@@ -124,7 +125,7 @@ function connect() {
     if (m.type === 'chat') log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`);
     if (m.type === 'round:correct') log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`);
     if (m.type === 'dancer:join') log(`<span class="ok">🕺 ${esc(m.dancer.nickname)} entrou na pista</span>`);
-    if (m.type === 'gift') log(`<span class="gift">🎁 ${esc(m.user.nickname)}: ${m.count}x ${esc(m.giftName)}</span>`);
+    if (m.type === 'gift') log(`<span class="gift">🎁 ${esc(m.user.nickname)}: ${m.count}x ${esc(m.giftName)} (${m.diamonds} moedas${m.giftId != null ? ' · ID ' + esc(m.giftId) : ''})</span>`);
   };
   ws.onclose = () => setTimeout(connect, 2000);
 }
