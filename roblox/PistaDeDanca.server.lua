@@ -20,6 +20,10 @@ local CONFIG = {
 	FREE_IDLE_MINUTES = 2, -- quem entrou só comentando sai depois desse tempo parado
 	GIFTER_IDLE_MINUTES = 10, -- quem mandou presente fica bem mais
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
+	JOIN_FOCUS = true, -- câmera vai rapidinho em quem entra (false = desliga)
+	JOIN_FOCUS_SECONDS = 2.5, -- quanto tempo em cada pessoa
+	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
+	GIFT_FOCUS_COOLDOWN = 20, -- quem manda presente ganha foco no máximo 1x a cada X segundos
 	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
 }
 
@@ -663,6 +667,49 @@ local function styleName(d)
 	end
 end
 
+----------------------------------------------------------------------------------
+-- FOCO DA CÂMERA (quem entra ganha 2-3s de destaque; pódio tem prioridade)
+----------------------------------------------------------------------------------
+local focusQueue = {} -- { id, kind, label }
+local focusUntil = 0 -- até quando o foco atual vale (os.clock)
+local lastGiftFocus = {} -- id -> os.clock
+
+local function setFocus(d, kind, label, seconds)
+	focus.Value = d.model
+	focus:SetAttribute("Kind", kind)
+	focus:SetAttribute("Label", label)
+	focus:SetAttribute("Name", d.displayName)
+	focus:SetAttribute("Start", workspace:GetServerTimeNow())
+	focus:SetAttribute("Until", workspace:GetServerTimeNow() + seconds)
+	focusUntil = os.clock() + seconds
+end
+
+local function requestFocus(d, isGift)
+	if not CONFIG.JOIN_FOCUS then
+		return
+	end
+	for _, f in ipairs(focusQueue) do
+		if f.id == d.id then
+			return -- já está na fila
+		end
+	end
+	if isGift then
+		local last = lastGiftFocus[d.id]
+		if last and os.clock() - last < CONFIG.GIFT_FOCUS_COOLDOWN then
+			return
+		end
+		lastGiftFocus[d.id] = os.clock()
+		-- presente fura a fila (fica atrás só de outros presentes)
+		local pos = 1
+		while focusQueue[pos] and focusQueue[pos].isGift do
+			pos += 1
+		end
+		table.insert(focusQueue, pos, { id = d.id, isGift = true, label = "🌹 mandou presente!" })
+	elseif #focusQueue < CONFIG.JOIN_FOCUS_MAX_QUEUE then
+		table.insert(focusQueue, { id = d.id, label = "entrou na pista! 🕺" })
+	end
+end
+
 local function createDancer(job)
 	local existing = dancers[job.tiktokId]
 	if existing then
@@ -773,6 +820,9 @@ local function createDancer(job)
 		feedback({ ok = true, tiktokId = job.tiktokId, robloxName = job.robloxName })
 		setStatus(("🕺 %s entrou na pista!"):format(displayName))
 	end
+	if not job.vip and not job.replay then
+		requestFocus(d, false) -- quem entrou por presente ganha o foco do presente
+	end
 	return d
 end
 
@@ -845,11 +895,8 @@ local function startPodium(d)
 	placeOnGround(d.model, PODIUM_POS, topY, math.pi)
 	podiumRider = { model = d.model, feetOffset = d.model:GetPivot().Position.Y - topY }
 
-	-- câmera vai até a pessoa enquanto sobe
-	focus.Value = d.model
-	focus:SetAttribute("Start", workspace:GetServerTimeNow())
-	focus:SetAttribute("Until", workspace:GetServerTimeNow() + PODIUM.focusSeconds)
-	focus:SetAttribute("Name", d.displayName)
+	-- câmera vai até a pessoa enquanto sobe (passa na frente da fila de quem entrou)
+	setFocus(d, "podium", "🏆 SUBIU NO PÓDIO! 🏆", PODIUM.focusSeconds)
 
 	blinking = true
 	podiumLight.Brightness = 6
@@ -875,7 +922,6 @@ local function endPodium()
 	current.busy = true
 	local d = dancers[current.id]
 	podiumRider = nil
-	focus.Value = nil
 	if d then
 		d.model:ScaleTo(CONFIG.DANCER_SCALE)
 		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
@@ -917,6 +963,22 @@ local function queuePodium(d)
 	end
 end
 
+-- Fila de foco: vai de pessoa em pessoa e, quando acaba, a câmera volta pra pista toda
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		if os.clock() >= focusUntil and not (podium and podium.busy) then
+			local nextF = table.remove(focusQueue, 1)
+			if nextF then
+				local d = dancers[nextF.id]
+				if d and d.model.Parent and not (podium and podium.id == d.id) then
+					setFocus(d, "join", nextF.label, CONFIG.JOIN_FOCUS_SECONDS)
+				end
+			end
+		end
+	end
+end)
+
 ----------------------------------------------------------------------------------
 -- PRESENTES E CORAÇÕES
 ----------------------------------------------------------------------------------
@@ -953,6 +1015,7 @@ local function applyGift(d, ev)
 		queuePodium(d)
 	elseif not podium or podium.id ~= d.id then
 		setStatus(("🎁 %s: %s!"):format(d.displayName, dance.name))
+		requestFocus(d, true)
 	end
 end
 
@@ -979,9 +1042,10 @@ end)
 local function handleEvent(ev, replay)
 	local d = dancers[ev.tiktokId]
 	if ev.type == "join" then
-		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName })
+		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, replay = replay })
 	elseif ev.type == "clear" then
 		table.clear(joinQueue)
+		table.clear(focusQueue)
 		table.clear(podiumQueue)
 		if podium then
 			podium.busy = false

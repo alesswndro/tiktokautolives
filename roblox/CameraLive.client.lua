@@ -26,6 +26,8 @@ local SWAY = 1 -- balanço lateral suave (0 = parada)
 
 local FOCUS_DISTANCE = 16 -- distância da câmera até a pessoa no pódio
 local FOCUS_FOV = 60
+local JOIN_DISTANCE = 11 -- distância no foco rápido de quem entrou
+local JOIN_FOV = 55
 
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -86,7 +88,6 @@ local function bigText(y, h, color)
 	return l
 end
 local titleText = bigText(0.16, 0.05, Color3.fromRGB(255, 210, 63))
-titleText.Text = "🏆 SUBIU NO PÓDIO! 🏆"
 local nameText = bigText(0.215, 0.07, Color3.new(1, 1, 1))
 
 local focus = ReplicatedStorage:WaitForChild("PistaFocus", 30)
@@ -111,7 +112,7 @@ RunService:BindToRenderStep("CameraLive", Enum.RenderPriority.Camera.Value + 1, 
 	local focusing = target and target.Parent and now < untilT
 
 	local desired, desiredFov
-	if focusing then
+	if focusing and focus:GetAttribute("Kind") == "podium" then
 		-- começa por cima e vai girando pra frente da pessoa (como no vídeo de referência)
 		local p = math.clamp((now - startT) / math.max(untilT - startT, 0.1), 0, 1)
 		local ease = 1 - (1 - p) ^ 2
@@ -121,10 +122,18 @@ RunService:BindToRenderStep("CameraLive", Enum.RenderPriority.Camera.Value + 1, 
 		local pos = center + Vector3.new(math.sin(angle) * FOCUS_DISTANCE, height, math.cos(angle) * FOCUS_DISTANCE)
 		desired = CFrame.lookAt(pos, center + Vector3.new(0, 1, 0))
 		desiredFov = FOCUS_FOV
-		nameText.Text = focus:GetAttribute("Name") or ""
+	elseif focusing then
+		-- foco rápido em quem entrou: chega de frente, um pouco acima
+		local center = target:GetPivot().Position
+		desired = CFrame.lookAt(center + Vector3.new(0, 3, JOIN_DISTANCE), center + Vector3.new(0, 0.5, 0))
+		desiredFov = JOIN_FOV
 	else
 		desired = wideCFrame(t)
 		desiredFov = FOV
+	end
+	if focusing then
+		titleText.Text = focus:GetAttribute("Label") or ""
+		nameText.Text = focus:GetAttribute("Name") or ""
 	end
 	titleText.Visible = focusing and true or false
 	nameText.Visible = titleText.Visible

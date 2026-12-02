@@ -48,6 +48,15 @@ No começo do script `PistaDeDanca`:
 
 Emotes de outros criadores usam o **plano B** (equipa o emote no avatar e usa `PlayEmote`). O Output mostra `Plano B funcionou` ou o motivo de ter falhado.
 
+## Foco em quem entra
+
+Quem entra (ou manda presente) ganha **2,5 segundos de câmera**, com o nome na tela. Se ninguém está entrando, a câmera fica aberta na pista toda.
+
+- Entrou muita gente junto: a câmera vai de uma pessoa pra outra direto, e só as **3 primeiras** da fila ganham foco (`JOIN_FOCUS_MAX_QUEUE`).
+- Presente fura a fila (no máximo 1 foco a cada 20s por pessoa).
+- O pódio passa na frente de tudo.
+- Pra desligar: `JOIN_FOCUS = false`. Dá pra testar uma live com e outra sem e comparar comentários e tempo assistido no LIVE Analytics.
+
 ## Pódio
 
 O maior prêmio. Configurado em `PODIUM` no começo do script:
