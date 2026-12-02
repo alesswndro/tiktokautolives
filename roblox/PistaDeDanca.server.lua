@@ -40,6 +40,7 @@ local FREE_DANCES = {
 -- Ex.: { name = "Nome da trend", emoteId = 1234567890 },
 -- Se a lista ficar vazia, os presentes usam as danças grátis mais rápidas + brilho.
 local SPECIAL_DANCES = {
+	{ name = "Passinho do Jamal", emoteId = 72000852005319 },
 }
 
 ----------------------------------------------------------------------------------
@@ -317,9 +318,12 @@ end)
 local specials = {}
 for _, entry in ipairs(SPECIAL_DANCES) do
 	local id = entry.animationId
+	local loadError
 	if not id and entry.emoteId then
 		local ok, model = pcall(InsertService.LoadAsset, InsertService, entry.emoteId)
-		if ok and model then
+		if not ok then
+			loadError = model
+		elseif model then
 			local anim = model:FindFirstChildWhichIsA("Animation", true)
 			if anim then
 				id = anim.AnimationId
@@ -329,8 +333,12 @@ for _, entry in ipairs(SPECIAL_DANCES) do
 	end
 	if id then
 		table.insert(specials, { name = entry.name, animationId = id, speed = 1 })
-	else
-		warn(("[PistaDeDanca] Não consegui carregar o emote '%s' (%s). Confira o número."):format(entry.name, tostring(entry.emoteId)))
+		log(("Emote '%s' carregado (%s)"):format(entry.name, id))
+	elseif entry.emoteId then
+		-- Emote de outro criador: o Roblox não deixa carregar direto. Plano B: equipar
+		-- o emote no avatar e mandar dançar (PlayEmote), como o Roblox faz com jogadores.
+		table.insert(specials, { name = entry.name, emoteId = entry.emoteId, speed = 1 })
+		log(("Emote '%s' (%s) vai usar o plano B (PlayEmote). Motivo: %s"):format(entry.name, tostring(entry.emoteId), tostring(loadError or "sem animação dentro")))
 	end
 end
 local specialsAreFallback = #specials == 0
@@ -418,10 +426,56 @@ local function billboard(adornee, offsetY, w, h)
 	return b
 end
 
-local function playDance(d, dance)
+local playDance
+
+-- Plano B pra emotes de outros criadores: equipa no avatar e usa Humanoid:PlayEmote
+local function playEmote(d, dance)
+	local humanoid = d.model:FindFirstChildOfClass("Humanoid")
+	local ok, err = pcall(function()
+		local desc = humanoid:GetAppliedDescription()
+		desc:SetEmotes({ [dance.name] = { dance.emoteId } })
+		desc:SetEquippedEmotes({ { Slot = 1, Name = dance.name } })
+		humanoid:ApplyDescription(desc)
+	end)
+	if not ok then
+		warn(("[PistaDeDanca] Plano B falhou ao equipar '%s': %s"):format(dance.name, tostring(err)))
+		return false
+	end
+	local before = {}
+	for _, t in ipairs(d.animator:GetPlayingAnimationTracks()) do
+		before[t] = true
+	end
+	local okPlay, played = pcall(humanoid.PlayEmote, humanoid, dance.name)
+	if not okPlay or not played then
+		warn(("[PistaDeDanca] Plano B: PlayEmote recusou '%s': %s"):format(dance.name, tostring(played)))
+		return false
+	end
+	-- pega a animação que o emote começou, pra deixar em loop
+	task.wait(0.1)
+	for _, t in ipairs(d.animator:GetPlayingAnimationTracks()) do
+		if not before[t] then
+			t.Looped = true
+			d.track = t
+		end
+	end
+	if not dance.reported then
+		dance.reported = true
+		log(("Plano B funcionou: '%s' tocando"):format(dance.name))
+	end
+	return true
+end
+
+function playDance(d, dance)
 	if d.track then
 		d.track:Stop(0.3)
 		d.track = nil
+	end
+	if dance.emoteId and not dance.animationId then
+		if dance.broken or not playEmote(d, dance) then
+			dance.broken = true -- não tenta de novo a cada presente
+			return playDance(d, { name = dance.name, animationId = FREE_DANCES[1].animationId, speed = 1.6 })
+		end
+		return
 	end
 	local anim = Instance.new("Animation")
 	anim.AnimationId = dance.animationId

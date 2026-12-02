@@ -40,7 +40,11 @@ Os presentes trocam pra próxima dança da lista `SPECIAL_DANCES` (no começo do
 2. Copie o número da URL: `roblox.com/catalog/`**`NUMERO`**`/nome`.
 3. Adicione na lista: `{ name = "Nome da trend", emoteId = NUMERO },`
 
-Se um emote não carregar, a janela **Output** do Studio mostra qual foi. Emotes criados pelo próprio Roblox funcionam; emotes de outros criadores podem ser bloqueados pelo Roblox.
+Emotes criados pelo próprio Roblox carregam direto. Emotes de **outros criadores** o Roblox não deixa carregar direto; nesse caso o script tenta o **plano B** (equipa o emote no avatar e usa `PlayEmote`). A janela **Output** mostra o que aconteceu:
+
+- `Emote '...' carregado` → funcionou direto
+- `Plano B funcionou` → funcionou pelo plano B
+- `Plano B: PlayEmote recusou` → o Roblox bloqueou esse emote; o presente usa uma dança padrão no lugar
 
 ## Problemas comuns
 
