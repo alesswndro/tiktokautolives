@@ -36,6 +36,12 @@ TikTok LIVE ──(chat/presentes)──▶ programa (Node.js) ──(WebSocket)
 
 Requer Node.js 20+.
 
+**Windows:** dê dois cliques em `iniciar.bat`. Ele instala as dependências na primeira vez, abre o painel e liga o programa. Feche a janela preta pra desligar.
+
+Se for usar o PowerShell e der erro de "execução de scripts foi desabilitada", use `npm.cmd` no lugar de `npm`.
+
+Pelo terminal:
+
 ```bash
 npm install
 npm start
