@@ -2,83 +2,222 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Overlay do Jogo</title>
-<meta name="viewport" content="width=1080, height=1920">
+<title>Adivinhe a Bandeira</title>
 <style>
-  :root { --bg: #0e0f1a; --card: #1b1d33; --accent: #ffb703; --ok: #2ec27e; --text: #fff; --muted: #a9adc9; }
+  @font-face { font-family: 'Fredoka'; font-weight: 500; src: url('/fonts/fredoka-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Fredoka'; font-weight: 600; src: url('/fonts/fredoka-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+  :root {
+    --ink: #2a1458;          /* contorno e sombra "dura" */
+    --paper: #fffdf7;
+    --yellow: #ffd23f; --pink: #ff5fa2; --green: #3ddc84; --cyan: #3fd7ff; --red: #ff4d4d; --purple: #7b4dff;
+    --shadow: 0 12px 0 var(--ink);
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 1080px; height: 1920px; overflow: hidden; }
-  body { background: radial-gradient(circle at 50% 20%, #2b2f5c, var(--bg) 70%); color: var(--text);
-         font-family: 'Segoe UI', Roboto, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 90px 60px; gap: 40px; }
-  h1 { font-size: 66px; white-space: nowrap; font-weight: 900; letter-spacing: 1px; text-shadow: 0 6px 0 #0006; }
-  .sub { font-size: 40px; color: var(--muted); margin-top: -24px; }
-  .flag-wrap { position: relative; width: 860px; height: 560px; background: var(--card); border-radius: 36px;
-               display: flex; align-items: center; justify-content: center; box-shadow: 0 20px 60px #0008; }
-  .flag-wrap img { width: 720px; height: 480px; object-fit: cover; border-radius: 16px; box-shadow: 0 8px 30px #000a; transition: transform .3s; }
-  .flag-wrap.reveal img { transform: scale(1.05); }
-  .timer { width: 860px; height: 26px; background: #ffffff22; border-radius: 13px; overflow: hidden; }
-  .timer > div { height: 100%; background: var(--accent); width: 100%; transition: width 1s linear; }
-  .hint { font-size: 72px; font-weight: 800; letter-spacing: 6px; min-height: 90px; text-align: center; }
-  .hint.answer { color: var(--ok); letter-spacing: 2px; }
-  .panel { width: 960px; background: #0008; border-radius: 30px; padding: 30px 40px; }
-  .panel h2 { font-size: 42px; color: var(--accent); margin-bottom: 18px; }
-  .row { display: flex; align-items: center; gap: 22px; font-size: 44px; padding: 10px 0; }
-  .row .pos { width: 60px; font-weight: 900; color: var(--muted); }
+  body { font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 600; color: var(--ink); position: relative;
+         background: linear-gradient(160deg, #6a3dff 0%, #a43dff 45%, #ff5fa2 100%); }
+
+  /* Formas flutuando no fundo */
+  .bg-shape { position: absolute; border-radius: 50%; background: #ffffff1c; animation: float 14s ease-in-out infinite alternate; }
+  .bg-shape.sq { border-radius: 28px; }
+  @keyframes float { to { transform: translate(var(--fx), var(--fy)) rotate(var(--fr)); } }
+
+  /* Texto com contorno grosso e sombra dura */
+  .outline { color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 0 9px 0 var(--ink); }
+
+  header { position: absolute; top: 74px; left: 0; right: 0; text-align: center; }
+  h1 { font-size: 84px; font-weight: 700; letter-spacing: 5px; font-kerning: none; line-height: 1; }
+  .badges { display: flex; justify-content: center; gap: 18px; margin-top: 26px; }
+  .badge { background: var(--yellow); border: 6px solid var(--ink); box-shadow: 0 7px 0 var(--ink); border-radius: 40px;
+           padding: 6px 28px; font-size: 36px; font-weight: 700; }
+  .badge.alt { background: var(--cyan); }
+
+  /* Cartão da bandeira */
+  .card { position: absolute; left: 90px; right: 90px; top: 340px; height: 600px; background: var(--paper);
+          border: 9px solid var(--ink); border-radius: 56px; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; }
+  .card::before { content: ''; position: absolute; inset: 18px; border-radius: 40px; border: 5px dashed #2a145822; }
+  .flag { width: 700px; height: 466px; object-fit: cover; border: 8px solid var(--ink); border-radius: 30px; box-shadow: 0 10px 0 var(--ink);
+          transform: rotate(-2deg); background: #eee; }
+  .flag.pop { animation: flagPop .6s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes flagPop { from { transform: rotate(-12deg) scale(.4); opacity: 0; } }
+  .card.solved { background: #e9fff1; }
+  .card.solved .flag { animation: wiggle .5s ease-in-out 2; }
+  @keyframes wiggle { 25% { transform: rotate(3deg) scale(1.04); } 75% { transform: rotate(-5deg) scale(1.04); } }
+
+  /* Cronômetro redondo no canto do cartão */
+  .timer { position: absolute; right: -36px; top: -46px; width: 160px; height: 160px; border-radius: 50%; border: 9px solid var(--ink);
+           box-shadow: 0 9px 0 var(--ink); background: conic-gradient(var(--tc, var(--green)) calc(var(--p, 1) * 360deg), #fff 0);
+           display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .timer span { width: 104px; height: 104px; border-radius: 50%; background: var(--paper); border: 6px solid var(--ink);
+                display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 700; }
+  .timer.hurry { --tc: var(--red); animation: shake .4s ease-in-out infinite; }
+  @keyframes shake { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
+  /* Dica em quadradinhos */
+  .hint { position: absolute; top: 1000px; left: 30px; right: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 34px; }
+  .word { display: flex; gap: 8px; }
+  .tile { width: var(--ts); height: calc(var(--ts) * 1.12); border-radius: 18px; border: 6px solid var(--ink); box-shadow: 0 7px 0 var(--ink);
+          background: #ffffffcc; display: flex; align-items: center; justify-content: center; font-size: calc(var(--ts) * .62); font-weight: 700; text-transform: uppercase; }
+  .tile.on { background: var(--yellow); animation: tilePop .4s cubic-bezier(.3,1.8,.5,1); }
+  .tile.answer { background: var(--green); color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+  @keyframes tilePop { from { transform: scale(.3) rotate(-20deg); } }
+  .waiting { font-size: 52px; }
+
+  /* Quem acertou nesta rodada */
+  .winners { position: absolute; top: 1175px; left: 40px; right: 40px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 70px; }
+  .chip { display: flex; align-items: center; gap: 10px; background: var(--green); border: 5px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
+          border-radius: 40px; padding: 4px 18px 4px 4px; font-size: 30px; animation: tilePop .4s cubic-bezier(.3,1.8,.5,1); max-width: 320px; }
+  .chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+
+  /* Ranking */
+  .board { position: absolute; top: 1320px; left: 90px; right: 90px; background: var(--paper); border: 9px solid var(--ink); border-radius: 48px;
+           box-shadow: var(--shadow); padding: 60px 34px 18px; }
+  .board-title { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: var(--pink); border: 7px solid var(--ink);
+                 box-shadow: 0 7px 0 var(--ink); border-radius: 40px; padding: 4px 36px; font-size: 44px; font-weight: 700; white-space: nowrap; color: #fff;
+                 -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+  .row { display: flex; align-items: center; gap: 18px; padding: 5px 12px; border-radius: 26px; font-size: 40px; }
+  .row:nth-child(odd) { background: #2a14580d; }
+  .row .pos { width: 64px; text-align: center; font-size: 44px; }
   .row .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .pts { font-weight: 800; color: var(--accent); }
-  .avatar { width: 64px; height: 64px; border-radius: 50%; background: #444 center/cover; flex-shrink: 0; }
-  #toasts { position: absolute; top: 320px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; pointer-events: none; }
-  .toast { background: var(--ok); color: #000; font-size: 46px; font-weight: 800; padding: 18px 40px; border-radius: 50px;
-           animation: pop 3s forwards; box-shadow: 0 10px 30px #0008; }
-  .toast.gift { background: linear-gradient(90deg, #ff4d8d, #ffb703); }
-  @keyframes pop { 0% { transform: scale(.3); opacity: 0 } 10% { transform: scale(1.08); opacity: 1 } 15% { transform: scale(1) } 85% { opacity: 1 } 100% { opacity: 0; transform: translateY(-40px) } }
-  .footer { margin-top: auto; font-size: 38px; color: var(--muted); text-align: center; }
+  .row .pts { background: var(--yellow); border: 5px solid var(--ink); border-radius: 30px; padding: 0 20px; font-weight: 700; box-shadow: 0 5px 0 var(--ink); }
+  .row.empty { justify-content: center; color: #2a145888; }
+  .avatar { width: 58px; height: 58px; border-radius: 50%; border: 5px solid var(--ink); background: var(--cyan) center/cover;
+            display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: #fff; flex-shrink: 0; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* Notificações */
+  #toasts { position: absolute; top: 250px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 20; pointer-events: none; }
+  .toast { background: var(--green); border: 7px solid var(--ink); box-shadow: 0 9px 0 var(--ink); border-radius: 50px; padding: 12px 38px;
+           font-size: 44px; font-weight: 700; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: toast 3s forwards; white-space: nowrap; }
+  .toast.gift { background: var(--pink); }
+  @keyframes toast { 0% { transform: scale(.2) rotate(-8deg); opacity: 0 } 10% { transform: scale(1.1) rotate(2deg); opacity: 1 } 16% { transform: scale(1) rotate(0) }
+                     85% { opacity: 1 } 100% { opacity: 0; transform: translateY(-40px) } }
+
+  .confetti { position: absolute; top: -40px; width: 22px; height: 30px; border: 4px solid var(--ink); border-radius: 6px; z-index: 30;
+              animation: fall var(--d) cubic-bezier(.3,.6,.6,1) forwards; }
+  @keyframes fall { to { transform: translate(var(--dx), 2000px) rotate(var(--r)); } }
 </style>
 </head>
 <body>
-  <h1>🌍 ADIVINHE A BANDEIRA</h1>
-  <div class="sub">Digite o nome do país no chat!</div>
+  <div id="shapes"></div>
 
-  <div class="flag-wrap" id="flagWrap"><img id="flag" alt=""></div>
-  <div class="timer"><div id="bar"></div></div>
-  <div class="hint" id="hint">Aguardando rodada...</div>
+  <header>
+    <h1 class="outline">ADIVINHE A BANDEIRA</h1>
+    <div class="badges">
+      <div class="badge" id="roundBadge">RODADA 1</div>
+      <div class="badge alt">💬 Digite o país no chat!</div>
+    </div>
+  </header>
 
-  <div class="panel">
-    <h2>🏆 RANKING</h2>
+  <div class="card" id="card">
+    <img class="flag" id="flag" alt="">
+    <div class="timer" id="timer"><span id="timerNum">--</span></div>
+  </div>
+
+  <div class="hint" id="hint"><div class="waiting outline">Preparando rodada...</div></div>
+  <div class="winners" id="winners"></div>
+
+  <div class="board">
+    <div class="board-title">🏆 RANKING</div>
     <div id="board"></div>
   </div>
 
-  <div class="footer">🌹 Mande uma Rosa = pontos extras no ranking</div>
   <div id="toasts"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let endsAt = 0, total = 25;
+const MEDALS = ['🥇', '🥈', '🥉', '4º', '5º'];
+const COLORS = ['#ffd23f', '#ff5fa2', '#3ddc84', '#3fd7ff', '#7b4dff', '#ff8a3d'];
+let endsAt = 0, total = 25, lastFlag = '', lastChars = [];
 
-function toast(text, cls = '') {
-  const el = document.createElement('div');
-  el.className = 'toast ' + cls;
-  el.textContent = text;
-  $('toasts').appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+// fundo com formas aleatórias
+$('shapes').innerHTML = Array.from({ length: 14 }, (_, i) => {
+  const s = 80 + Math.random() * 220;
+  return `<div class="bg-shape ${i % 3 === 0 ? 'sq' : ''}" style="width:${s}px;height:${s}px;left:${Math.random() * 1000 - 60}px;top:${Math.random() * 1900 - 60}px;
+    --fx:${Math.random() * 160 - 80}px;--fy:${Math.random() * 160 - 80}px;--fr:${Math.random() * 90 - 45}deg;animation-delay:-${(Math.random() * 14).toFixed(1)}s"></div>`;
+}).join('');
+
+function avatarHtml(u) {
+  const letter = esc(([...String(u.nickname || '?')].find(c => /\p{L}|\p{N}/u.test(c)) || '?').toUpperCase());
+  return `<span class="avatar" data-src="${esc(u.avatar || '')}">${letter}</span>`;
+}
+// foto de perfil carrega por cima da inicial (se falhar, fica a inicial)
+function loadAvatars(root) {
+  root.querySelectorAll('.avatar[data-src]:not([data-src=""])').forEach(el => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { el.textContent = ''; el.appendChild(img); };
+    img.src = el.dataset.src;
+    el.removeAttribute('data-src');
+  });
+}
+
+// monta a dica: cada palavra num grupo que não quebra no meio
+function renderTiles(chars, mode) {
+  const words = chars.join('').split(' ');
+  const longest = Math.max(...words.map(w => [...w].length));
+  const totalLen = chars.length;
+  const ts = Math.max(48, Math.min(92, Math.floor((totalLen > 12 ? 1000 : 1020) / Math.min(totalLen, Math.max(longest, 10))) - 12));
+  let idx = 0;
+  $('hint').style.setProperty('--ts', ts + 'px');
+  $('hint').innerHTML = words.map(w => `<div class="word">${[...w].map(c => {
+    const prev = lastChars[idx++];
+    const hidden = c === '_';
+    const cls = mode === 'answer' ? 'tile answer' : hidden ? 'tile' : 'tile on' + (prev === c ? ' still' : '');
+    return `<div class="${cls}">${hidden ? '' : esc(c)}</div>`;
+  }).join('')}</div>`).join('');
+  // letra que já estava revelada não "pula" de novo
+  $('hint').querySelectorAll('.tile.still').forEach(t => (t.style.animation = 'none'));
+  lastChars = chars;
+}
+
+function renderWinners(winners) {
+  $('winners').innerHTML = winners.map((w, i) => `<div class="chip">${avatarHtml(w)}<b>${MEDALS[i] || ''} ${esc(w.nickname)}</b></div>`).join('');
+  loadAvatars($('winners'));
 }
 
 function renderBoard(top) {
   $('board').innerHTML = top.length ? top.map((u, i) => `
-    <div class="row">
-      <span class="pos">${i + 1}º</span>
-      <span class="avatar" style="${u.avatar ? `background-image:url('${esc(u.avatar)}')` : ''}"></span>
-      <span class="name">${esc(u.nickname)}</span>
-      <span class="pts">${u.points}</span>
-    </div>`).join('') : '<div class="row" style="color:var(--muted)">Ninguém pontuou ainda</div>';
+    <div class="row"><span class="pos">${MEDALS[i]}</span>${avatarHtml(u)}<span class="name">${esc(u.nickname)}</span><span class="pts">${u.points}</span></div>`).join('')
+    : '<div class="row empty">Ninguém pontuou ainda. Seja o primeiro!</div>';
+  loadAvatars($('board'));
+}
+
+function toast(text, cls = '') {
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 3000);
+}
+
+function confetti(n = 60) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 1080 + 'px';
+    c.style.background = COLORS[i % COLORS.length];
+    c.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+    c.style.setProperty('--r', (Math.random() * 1080 - 540) + 'deg');
+    c.style.setProperty('--d', (2 + Math.random() * 1.5) + 's');
+    c.style.animationDelay = Math.random() * 0.4 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4200);
+  }
 }
 
 setInterval(() => {
-  if (!endsAt) return;
+  const t = $('timer');
+  if (!endsAt) { t.classList.remove('hurry'); t.style.setProperty('--p', 0); $('timerNum').textContent = '✓'; return; }
   const left = Math.max(0, endsAt - Date.now()) / 1000;
-  $('bar').style.width = (left / total * 100) + '%';
-}, 250);
+  t.style.setProperty('--p', left / total);
+  $('timerNum').textContent = Math.ceil(left);
+  t.classList.toggle('hurry', left <= 5);
+}, 200);
 
 function connect() {
   const ws = new WebSocket(`ws://${location.host}`);
@@ -86,29 +225,40 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.type === 'round:update' && m.round) {
       const r = m.round;
-      if ($('flag').src !== r.flagUrl) $('flag').src = r.flagUrl;
-      $('flagWrap').classList.remove('reveal');
-      $('hint').className = 'hint';
-      $('hint').textContent = r.hint;
+      if (r.flagUrl !== lastFlag) {
+        lastFlag = r.flagUrl; lastChars = [];
+        $('flag').src = r.flagUrl;
+        $('flag').classList.remove('pop'); void $('flag').offsetWidth; $('flag').classList.add('pop');
+        $('card').classList.remove('solved');
+        renderWinners([]);
+      }
+      $('roundBadge').textContent = `RODADA ${r.number}`;
+      if (r.hintChars && r.hintChars.join('') !== lastChars.join('')) renderTiles(r.hintChars);
       endsAt = r.endsAt; total = r.totalSeconds;
+      if (r.winners.length !== $('winners').children.length) renderWinners(r.winners);
     } else if (m.type === 'round:end') {
-      endsAt = 0; $('bar').style.width = '0%';
-      $('flagWrap').classList.add('reveal');
-      $('hint').className = 'hint answer';
-      $('hint').textContent = `✅ ${m.answer}`;
+      endsAt = 0;
+      lastChars = [];
+      renderTiles([...m.answer], 'answer');
+      $('card').classList.add('solved');
+      renderWinners(m.winners);
+      if (m.winners.length) confetti();
     } else if (m.type === 'round:correct') {
-      toast(`${m.position}º ${m.user.nickname} acertou! +${m.points}`);
+      toast(`${MEDALS[m.position - 1] || '✔'} ${m.user.nickname} acertou! +${m.points}`);
     } else if (m.type === 'gift:bonus') {
       toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}! +${m.bonus}`, 'gift');
+    } else if (m.type === 'music:changed') {
+      toast(`🎵 ${m.user.nickname} trocou a música!`, 'gift');
     } else if (m.type === 'follow') {
       toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
     } else if (m.type === 'leaderboard') {
       renderBoard(m.top);
     } else if (m.type === 'game:stopped') {
-      endsAt = 0; $('hint').className = 'hint'; $('hint').textContent = 'Jogo pausado';
+      endsAt = 0;
+      $('hint').innerHTML = '<div class="waiting outline">Jogo pausado</div>';
     }
   };
-  ws.onclose = () => setTimeout(connect, 2000); // reconecta sozinho se o programa reiniciar
+  ws.onclose = () => setTimeout(connect, 2000);
 }
 connect();
 </script>

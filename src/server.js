@@ -10,10 +10,12 @@ import { TikTokLiveConnection, WebcastEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
 import { DanceFloorGame } from './games/danceFloor.js';
 import { Leaderboard } from './leaderboard.js';
+import { MusicPlayer } from './music.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PORT = Number(process.env.PORT) || 3000;
+const MUSIC_DIR = path.join(__dirname, '..', 'musicas');
 
 // ---------- Overlay / painel via WebSocket ----------
 const clients = new Set();
@@ -24,6 +26,14 @@ function broadcast(msg) {
 
 const leaderboard = new Leaderboard(path.join(__dirname, '..', 'data', 'leaderboard.json'));
 const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [] };
+
+// ---------- Música ----------
+const music = new MusicPlayer({
+  dir: MUSIC_DIR,
+  onState: broadcast,
+  cooldownSeconds: Number(process.env.MUSIC_COOLDOWN) || 30,
+  minDiamonds: Number(process.env.MUSIC_GIFT_DIAMONDS) || 1,
+});
 
 // ---------- Jogos ----------
 const games = {};
@@ -65,6 +75,7 @@ function onChat(user, comment) {
 
 function onGift(user, giftName, diamonds, count) {
   broadcast({ type: 'gift', user, giftName, count, diamonds });
+  music.handleGift(user, diamonds, count);
   if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count);
   // Jogos sem regra própria de presente: 1 diamante = 1 ponto no ranking
   const bonus = Math.max(1, diamonds * count);
@@ -204,6 +215,10 @@ function handleCommand(cmd) {
     case 'sim:stop': return stopSimulator();
     case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
     case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rosa', Number(cmd.diamonds) || 1, 1);
+    case 'music:next': return music.next();
+    case 'music:ended': return music.ended(cmd.id);
+    case 'music:volume': return music.setVolume(cmd.volume);
+    case 'music:pause': return music.setPaused(cmd.paused);
     case 'leaderboard:reset':
       leaderboard.reset();
       return broadcast({ type: 'leaderboard', top: [] });
@@ -211,22 +226,51 @@ function handleCommand(cmd) {
 }
 
 // ---------- HTTP estático ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.webm': 'audio/webm',
+};
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const file = path.join(PUBLIC_DIR, urlPath === '/' ? 'painel.html' : urlPath);
-  if (!file.startsWith(PUBLIC_DIR)) return res.writeHead(403).end();
+  const isMusic = urlPath.startsWith('/musicas/');
+  const root = isMusic ? MUSIC_DIR : PUBLIC_DIR;
+  const rel = isMusic ? urlPath.slice('/musicas/'.length) : urlPath === '/' ? 'painel.html' : urlPath;
+  const file = path.join(root, rel);
+  if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
+  const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  if (isMusic) return streamFile(req, res, file, type);
   fs.readFile(file, (err, buf) => {
     if (err) return res.writeHead(404).end('não encontrado');
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }).end(buf);
+    res.writeHead(200, { 'Content-Type': type }).end(buf);
   });
 });
+
+// Áudio com suporte a Range (o navegador precisa disso pra tocar/pular direito)
+function streamFile(req, res, file, type) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return res.writeHead(404).end();
+    const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if (!m) {
+      res.writeHead(200, { 'Content-Type': type, 'Content-Length': st.size, 'Accept-Ranges': 'bytes' });
+      return fs.createReadStream(file).pipe(res);
+    }
+    const start = m[1] ? Number(m[1]) : 0;
+    const end = m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
+    if (start > end || start >= st.size) return res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }).end();
+    res.writeHead(206, {
+      'Content-Type': type, 'Accept-Ranges': 'bytes',
+      'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1,
+    });
+    fs.createReadStream(file, { start, end }).pipe(res);
+  });
+}
 
 const wss = new WebSocketServer({ server });
 wss.on('connection', ws => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'status', status }));
   ws.send(JSON.stringify({ type: 'leaderboard', top: leaderboard.top(5) }));
+  ws.send(JSON.stringify({ type: 'music:state', music: music.publicState() }));
   for (const msg of game?.snapshot?.() ?? []) ws.send(JSON.stringify(msg));
   ws.on('message', raw => {
     try { handleCommand(JSON.parse(raw)); } catch (e) { console.error('comando inválido', e.message); }
@@ -239,5 +283,6 @@ server.listen(PORT, () => {
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);
   // modo automático: o jogo escolhido já começa rodando
+  music.start();
   if (process.env.AUTOSTART !== '0') switchGame(games[process.env.GAME] ? process.env.GAME : 'pista-de-danca');
 });

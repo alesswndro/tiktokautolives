@@ -4,22 +4,65 @@
 <meta charset="utf-8">
 <title>Overlay</title>
 <style>
+  @font-face { font-family: 'Fredoka'; font-weight: 600; src: url('/fonts/fredoka-latin-600-normal.woff2') format('woff2'); }
   html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
   iframe { border: 0; width: 1080px; height: 1920px; display: block; }
+  /* "Tocando agora": fica entre o topo (nome do criador no TikTok) e o título do jogo */
+  .now { position: absolute; top: 14px; left: 50%; transform: translateX(-50%) translateY(-120px); z-index: 10;
+         font: 600 28px 'Fredoka', 'Segoe UI', sans-serif; color: #fff; background: #000b; border: 3px solid #ffffff40;
+         padding: 6px 22px; border-radius: 30px; white-space: nowrap; max-width: 900px; overflow: hidden; text-overflow: ellipsis;
+         transition: transform .5s cubic-bezier(.3,1.5,.5,1); }
+  .now.on { transform: translateX(-50%) translateY(0); }
+  .now .bars { display: inline-flex; gap: 3px; align-items: flex-end; height: 22px; margin-right: 10px; vertical-align: -2px; }
+  .now .bars i { width: 5px; background: #2fe8ff; border-radius: 2px; animation: eq .8s ease-in-out infinite; }
+  .now .bars i:nth-child(2) { animation-delay: -.3s; background: #ff2fd0; }
+  .now .bars i:nth-child(3) { animation-delay: -.55s; background: #ffe32f; }
+  @keyframes eq { 0%,100% { height: 6px; } 50% { height: 22px; } }
+  .now.paused .bars i { animation-play-state: paused; }
+  .now.changed { animation: flash 1.2s ease-in-out 3; }
+  @keyframes flash { 50% { background: #ff4d8d; border-color: #fff; } }
 </style>
 </head>
 <body>
-<!-- Esta é a URL que vai no LIVE Studio/OBS. Ela carrega sozinha o jogo ativo no painel. -->
+<!-- Esta é a URL que vai no LIVE Studio/OBS. Ela carrega sozinha o jogo ativo e toca a música da live. -->
 <iframe id="game"></iframe>
+<div class="now" id="now"><span class="bars"><i></i><i></i><i></i></span><span id="nowText"></span></div>
+<audio id="audio"></audio>
 <script>
-let current = null;
+// ?preview=1 (usado no painel): mostra tudo, mas não toca som nem controla a playlist
+const PREVIEW = new URLSearchParams(location.search).has('preview');
+const audio = document.getElementById('audio');
+const now = document.getElementById('now');
+let current = null, ws, trackId = null;
+
+audio.addEventListener('ended', () => !PREVIEW && ws?.readyState === 1 && ws.send(JSON.stringify({ action: 'music:ended', id: trackId })));
+// arquivo corrompido/formato não suportado: pula pra próxima em vez de ficar mudo
+audio.addEventListener('error', () => !PREVIEW && trackId && setTimeout(() => ws?.send(JSON.stringify({ action: 'music:ended', id: trackId })), 1000));
+
+function applyMusic(m) {
+  const c = m.current;
+  now.classList.toggle('on', !!c);
+  now.classList.toggle('paused', m.paused);
+  document.getElementById('nowText').textContent = c ? `${c.title}${c.requestedBy ? ' · pedida por ' + c.requestedBy : ''}` : '';
+  if (PREVIEW) return;
+  audio.volume = m.volume;
+  if (!c) { audio.pause(); trackId = null; return; }
+  if (c.id !== trackId) { trackId = c.id; audio.src = c.url; }
+  if (m.paused) audio.pause();
+  else audio.play().catch(() => { /* navegador comum bloqueia autoplay; LIVE Studio/OBS não */ });
+}
+
 function connect() {
-  const ws = new WebSocket(`ws://${location.host}`);
+  ws = new WebSocket(`ws://${location.host}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'status' && m.status.activeGame && m.status.activeGame !== current) {
       current = m.status.activeGame;
       document.getElementById('game').src = `/games/${current}.html`;
+    } else if (m.type === 'music:state') {
+      applyMusic(m.music);
+    } else if (m.type === 'music:changed') {
+      now.classList.remove('changed'); void now.offsetWidth; now.classList.add('changed');
     }
   };
   ws.onclose = () => setTimeout(connect, 2000);

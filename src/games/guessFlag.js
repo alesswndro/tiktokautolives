@@ -73,7 +73,7 @@ function buildHint(name, revealRatio) {
   // ordem determinística por nome, pra dica não "pular" entre atualizações
   const order = letters.slice(1).sort((a, b) => ((a.i * 7919) % 13) - ((b.i * 7919) % 13));
   for (const x of order.slice(0, Math.max(0, toReveal - 1))) revealed.add(x.i);
-  return [...name].map((c, i) => (/\p{L}/u.test(c) ? (revealed.has(i) ? c : '_') : c)).join(' ');
+  return [...name].map((c, i) => (/\p{L}/u.test(c) ? (revealed.has(i) ? c : '_') : c));
 }
 
 export class GuessFlagGame {
@@ -138,7 +138,8 @@ export class GuessFlagGame {
     return {
       number: this.roundNumber,
       flagUrl: `/flags/${r.code}.svg`,
-      hint: buildHint(r.name, revealRatio),
+      hintChars: buildHint(r.name, revealRatio), // letras reveladas, '_' = escondida, ' ' = espaço
+      hint: buildHint(r.name, revealRatio).join(' '),
       endsAt: r.endsAt,
       totalSeconds: this.roundSeconds,
       winners: r.winners,

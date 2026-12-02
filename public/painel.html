@@ -40,6 +40,16 @@
     <button onclick="confirm('Zerar ranking?') && send({action:'leaderboard:reset'})">Zerar ranking</button>
   </section>
   <section>
+    <h2>Música</h2>
+    <div id="music" style="color:#aab;margin-bottom:8px"></div>
+    <button onclick="send({action:'music:next'})">⏭ Próxima</button>
+    <button id="pauseBtn" onclick="send({action:'music:pause', paused: !musicPaused})">⏸ Pausar</button>
+    <div class="row" style="margin-top:8px;align-items:center">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="padding:0"
+      oninput="send({action:'music:volume', volume: this.value})"></div>
+    <div style="font-size:13px;color:#889;margin-top:6px">O som sai só no LIVE Studio/OBS (a prévia aqui é muda).
+      Coloque os arquivos na pasta <code>musicas</code>.</div>
+  </section>
+  <section>
     <h2>Simulador (teste sem live)</h2>
     <button onclick="send({action:'sim:start'})">Ligar espectadores falsos</button>
     <button onclick="send({action:'sim:stop'})">Desligar</button>
@@ -60,13 +70,13 @@
     <code id="ovl"></code>, tamanho <b>1080×1920</b>.
   </section>
 </div>
-<div><div class="preview" id="pv"><iframe src="/overlay.html"></iframe></div></div>
+<div><div class="preview" id="pv"><iframe src="/overlay.html?preview=1"></iframe></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('ovl').textContent = `${location.origin}/overlay.html`;
-let ws;
+let ws, musicPaused = false;
 function send(o) { ws?.readyState === 1 && ws.send(JSON.stringify(o)); }
 function log(html) { const c = $('chat'); c.insertAdjacentHTML('beforeend', `<div>${html}</div>`); while (c.children.length > 200) c.firstChild.remove(); c.scrollTop = c.scrollHeight; }
 function fit() { const pv = $('pv'); pv.querySelector('iframe').style.transform = `scale(${pv.clientWidth / 1080})`; }
@@ -84,6 +94,14 @@ function connect() {
       $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'active' : ''}"
         onclick="send({action:'game:switch', id:'${g.id}'})">${esc(g.title)}</button>`).join('');
     }
+    if (m.type === 'music:state') {
+      const mu = m.music; musicPaused = mu.paused;
+      $('music').innerHTML = mu.trackCount === 0 ? '⚠ Nenhuma música na pasta <code>musicas</code>'
+        : `🎵 <b style="color:#fff">${esc(mu.current?.title || '-')}</b><br>${mu.trackCount} músicas · presente troca a música (1x a cada ${mu.cooldownSeconds}s)`;
+      $('pauseBtn').textContent = mu.paused ? '▶ Tocar' : '⏸ Pausar';
+      if (document.activeElement !== $('vol')) $('vol').value = mu.volume;
+    }
+    if (m.type === 'music:changed') log(`<span class="gift">🎵 ${esc(m.user.nickname)} trocou a música: ${esc(m.title)}</span>`);
     if (m.type === 'chat') log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`);
     if (m.type === 'round:correct') log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`);
     if (m.type === 'dancer:join') log(`<span class="ok">🕺 ${esc(m.dancer.nickname)} entrou na pista</span>`);

@@ -17,6 +17,16 @@ Troque o jogo ativo pelo painel. O overlay troca junto, sem mexer no LIVE Studio
 
 ### Adivinhe a Bandeira
 O chat digita o nome do país; o primeiro a acertar leva mais pontos e o ranking aparece na tela. Presentes viram pontos no ranking.
+Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos e confete quando alguém acerta.
+
+## Música da live
+
+Coloque arquivos `.mp3`/`.ogg`/`.m4a`/`.wav` na pasta `musicas/`. Eles tocam em ordem aleatória, em loop, e o nome da música aparece no topo da tela.
+**Qualquer presente troca pra próxima música** (no máximo 1 troca a cada 30s, pra não virar bagunça). Dá pra adicionar músicas com o programa aberto.
+
+- O som sai pelo overlay. No LIVE Studio/OBS, deixe o áudio da fonte de navegador ativado.
+- A prévia no painel é muda de propósito, pra não tocar duas vezes.
+- **Use só música sem direitos autorais** (YouTube Audio Library, Pixabay Music etc.). Música famosa ou de trend faz o TikTok silenciar ou derrubar a live.
 
 ## Como funciona
 
@@ -61,6 +71,8 @@ Variáveis opcionais:
 | `GAME` | jogo inicial: `pista-de-danca` (padrão) ou `guess-flag` |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
 | `MAX_DANCERS` | limite de dançarinos (padrão 40) |
+| `MUSIC_COOLDOWN` | segundos mínimos entre trocas de música por presente (padrão 30) |
+| `MUSIC_GIFT_DIAMONDS` | valor mínimo do presente pra trocar a música (padrão 1) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |
 | `PORT` | porta (padrão 3000) |
 
@@ -69,5 +81,5 @@ Variáveis opcionais:
 - A conexão com a live usa uma API **não oficial** (engenharia reversa). Pode quebrar quando o TikTok muda algo.
 - O programa **lê** a live; quem transmite é o TikTok LIVE Studio/OBS. Precisa ter acesso a LIVE na conta.
 - Na tela do celular, o TikTok cobre a parte de baixo com comentários e presentes. Os dançarinos da frente da pista podem ficar parcialmente cobertos.
-- Sem música incluída: use áudio próprio/licenciado no LIVE Studio (música com direitos autorais pode silenciar ou derrubar a live).
+- Fonte Fredoka (SIL Open Font License).
 - Bandeiras: [flag-icons](https://github.com/lipis/flag-icons) (MIT).
