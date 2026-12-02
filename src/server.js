@@ -249,6 +249,7 @@ function handleCommand(cmd) {
     case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
     case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rose', Number(cmd.diamonds) || 1, 1);
     case 'music:next': return music.next();
+    case 'sound:test': return broadcast({ type: 'sound:test' });
     case 'music:ended': return music.ended(cmd.id);
     case 'music:volume': return music.setVolume(cmd.volume);
     case 'music:pause': return music.setPaused(cmd.paused);

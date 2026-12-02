@@ -30,7 +30,10 @@
 <audio id="audio"></audio>
 <script>
 // ?preview=1 (usado no painel): mostra tudo, mas não toca som nem controla a playlist
-const PREVIEW = new URLSearchParams(location.search).has('preview');
+const PARAMS = new URLSearchParams(location.search);
+const PREVIEW = PARAMS.has('preview');
+// prévia do painel é muda, a não ser que o botão "Ouvir som na prévia" esteja ligado (&som=1)
+const SOUND = !PREVIEW || PARAMS.has('som');
 const audio = document.getElementById('audio');
 let musicVolume = 0.6, ducking = false;
 
@@ -46,7 +49,7 @@ function setMusicVolume(target, ms = 600) {
   })(start);
 }
 function playTop1() {
-  if (PREVIEW) return;
+  if (!SOUND) return;
   ducking = true;
   setMusicVolume(musicVolume * 0.12);
   top1Sound.currentTime = 0;
@@ -57,9 +60,9 @@ top1Sound.addEventListener('ended', () => { ducking = false; setMusicVolume(musi
 const now = document.getElementById('now');
 let current = null, ws, trackId = null;
 
-audio.addEventListener('ended', () => !PREVIEW && ws?.readyState === 1 && ws.send(JSON.stringify({ action: 'music:ended', id: trackId })));
+audio.addEventListener('ended', () => SOUND && ws?.readyState === 1 && ws.send(JSON.stringify({ action: 'music:ended', id: trackId })));
 // arquivo corrompido/formato não suportado: pula pra próxima em vez de ficar mudo
-audio.addEventListener('error', () => !PREVIEW && trackId && setTimeout(() => ws?.send(JSON.stringify({ action: 'music:ended', id: trackId })), 1000));
+audio.addEventListener('error', () => SOUND && trackId && setTimeout(() => ws?.send(JSON.stringify({ action: 'music:ended', id: trackId })), 1000));
 
 function applyMusic(m) {
   const c = m.current;
@@ -68,7 +71,7 @@ function applyMusic(m) {
   document.getElementById('nowText').textContent = c ? `${c.title} · !pular (${m.votes}/${m.skipVotes})` : '';
   // no modo Roblox o nome da música aparece na placa da pista (aqui ficaria embaixo do perfil do TikTok)
   now.style.display = current === 'roblox' ? 'none' : '';
-  if (PREVIEW) return;
+  if (!SOUND) return;
   musicVolume = m.volume;
   if (!ducking) audio.volume = m.volume;
   if (!c) { audio.pause(); trackId = null; return; }
@@ -87,7 +90,7 @@ function connect() {
       now.style.display = current === 'roblox' ? 'none' : '';
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
-    } else if (m.type === 'roblox:top' && m.newFirst) {
+    } else if ((m.type === 'roblox:top' && m.newFirst) || m.type === 'sound:test') {
       playTop1();
     } else if (m.type === 'music:changed') {
       now.classList.remove('changed'); void now.offsetWidth; now.classList.add('changed');

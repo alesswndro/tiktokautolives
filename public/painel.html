@@ -51,6 +51,10 @@
   </section>
   <section>
     <h2>Música</h2>
+    <div style="margin-bottom:8px">
+      <button id="soundBtn" onclick="togglePreviewSound()">🔊 Ouvir som na prévia</button>
+      <button onclick="send({action:'sound:test'})">🔊 Testar som do TOP 1</button>
+    </div>
     <div id="music" style="color:#aab;margin-bottom:8px"></div>
     <button onclick="send({action:'music:next'})">⏭ Próxima</button>
     <button id="pauseBtn" onclick="send({action:'music:pause', paused: !musicPaused})">⏸ Pausar</button>
@@ -58,7 +62,7 @@
       onchange="send({action:'music:skipvotes', value: this.value})"></div>
     <div class="row" style="margin-top:8px;align-items:center">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="padding:0"
       oninput="send({action:'music:volume', volume: this.value})"></div>
-    <div style="font-size:13px;color:#889;margin-top:6px">O som sai só no LIVE Studio/OBS (a prévia aqui é muda).
+    <div style="font-size:13px;color:#889;margin-top:6px">O som vai pra live pelo LIVE Studio/OBS. A prévia aqui fica muda, a não ser que você ligue "Ouvir som na prévia" (desligue antes de entrar ao vivo, senão ouve dobrado).
       Coloque os arquivos na pasta <code>musicas</code>.</div>
   </section>
   <section>
@@ -83,13 +87,21 @@
     <code id="ovl"></code>, tamanho <b>1080×1920</b>.
   </section>
 </div>
-<div><div class="preview" id="pv"><iframe src="/overlay.html?preview=1"></iframe></div></div>
+<div><div class="preview" id="pv"><iframe id="pvFrame" src="/overlay.html?preview=1"></iframe></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('ovl').textContent = `${location.origin}/overlay.html`;
 let ws, musicPaused = false;
+// Som da prévia: desligado por padrão pra não tocar duas vezes junto com o OBS
+let previewSound = false;
+function togglePreviewSound() {
+  previewSound = !previewSound;
+  $('pvFrame').src = previewSound ? '/overlay.html?preview=1&som=1' : '/overlay.html?preview=1';
+  $('soundBtn').textContent = previewSound ? '🔇 Desligar som da prévia' : '🔊 Ouvir som na prévia';
+  $('soundBtn').classList.toggle('active', previewSound);
+}
 function send(o) { ws?.readyState === 1 && ws.send(JSON.stringify(o)); }
 function log(html) { const c = $('chat'); c.insertAdjacentHTML('beforeend', `<div>${html}</div>`); while (c.children.length > 200) c.firstChild.remove(); c.scrollTop = c.scrollHeight; }
 function fit() { const pv = $('pv'); pv.querySelector('iframe').style.transform = `scale(${pv.clientWidth / 1080})`; }
