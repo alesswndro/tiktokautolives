@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Roblox</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+  /* Fundo transparente: no LIVE Studio/OBS, deixe esta fonte POR CIMA da captura do Roblox */
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
+  body { font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #fff; }
+  #toasts { position: absolute; top: 90px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .toast { font-size: 40px; font-weight: 700; padding: 10px 34px; border-radius: 50px; border: 6px solid #2a1458; box-shadow: 0 8px 0 #2a1458;
+           background: #3ddc84; -webkit-text-stroke: 6px #2a1458; paint-order: stroke fill; animation: pop 3.4s forwards; white-space: nowrap;
+           max-width: 1040px; overflow: hidden; text-overflow: ellipsis; }
+  .toast.gift { background: #ff5fa2; }
+  .toast.err { background: #ff4d4d; }
+  @keyframes pop { 0% { transform: scale(.2); opacity: 0 } 10% { transform: scale(1.08); opacity: 1 } 16% { transform: scale(1) } 85% { opacity: 1 } 100% { opacity: 0; transform: translateY(-30px) } }
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<script>
+function toast(text, cls = '') {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 3400);
+}
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'roblox:join') toast(`🕺 ${m.tiktokNick} entrou como ${m.robloxName}!`);
+    else if (m.type === 'roblox:feedback' && m.ok === false) toast(`❌ ${m.tiktokNick || ''}: ${m.robloxName || ''} ${m.reason}`, 'err');
+    else if (m.type === 'roblox:gift') toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}!`, 'gift');
+    else if (m.type === 'music:changed') toast(`🎵 ${m.user.nickname} trocou a música!`, 'gift');
+    else if (m.type === 'follow') toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();
+</script>
+</body>
+</html>

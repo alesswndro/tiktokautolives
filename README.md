@@ -15,6 +15,14 @@ Troque o jogo ativo pelo painel. O overlay troca junto, sem mexer no LIVE Studio
 - Curtidas: corações saem do dançarino
 - Máximo de 40 na pista (`MAX_DANCERS`); quem fica 5 min parado sai, e se lotar sai o mais inativo
 
+### Pista 3D (Roblox)
+Avatares 3D reais do Roblox, num cenário de balada montado automaticamente no Roblox Studio.
+- `!rbx SeuNickDoRoblox` no chat: entra na pista com o seu avatar
+- `1`, `2`, `3`: troca a dança · presentes: dança especial (emotes configuráveis), coroa (10+), SUPERSTAR no palco (100+)
+- Quem manda presente sem ter mandado o nick entra com avatar padrão
+
+Instalação passo a passo: [roblox/COMO-INSTALAR.md](roblox/COMO-INSTALAR.md)
+
 ### Adivinhe a Bandeira
 O chat digita o nome do país; o primeiro a acertar leva mais pontos e o ranking aparece na tela. Presentes viram pontos no ranking.
 Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos e confete quando alguém acerta.

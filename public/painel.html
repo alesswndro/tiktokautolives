@@ -39,6 +39,15 @@
     <button onclick="send({action:'game:skip'})">⏭ Pular rodada (bandeira)</button>
     <button onclick="confirm('Zerar ranking?') && send({action:'leaderboard:reset'})">Zerar ranking</button>
   </section>
+  <section id="robloxBox" style="display:none">
+    <h2>Roblox</h2>
+    <div id="robloxStatus" style="margin-bottom:8px"></div>
+    <div style="font-size:14px;color:#aab;line-height:1.6">
+      No script <code>PistaDeDanca</code> do Roblox, preencha:<br>
+      SERVER_URL = <code id="rbxUrl"></code><br>
+      KEY = <code id="rbxKey"></code>
+    </div>
+  </section>
   <section>
     <h2>Música</h2>
     <div id="music" style="color:#aab;margin-bottom:8px"></div>
@@ -91,9 +100,19 @@ function connect() {
       $('status').innerHTML = `<div>TikTok: <b>${esc(s.tiktok)}</b> ${s.username ? '(@' + esc(s.username) + ')' : ''}</div>
         <div>Espectadores: <b>${s.viewers}</b> · Curtidas: <b>${s.likes}</b></div>
         <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
+      $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
+      $('rbxUrl').textContent = location.origin;
+      $('rbxKey').textContent = s.robloxKey || '';
       $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'active' : ''}"
         onclick="send({action:'game:switch', id:'${g.id}'})">${esc(g.title)}</button>`).join('');
     }
+    if (m.type === 'roblox:status') {
+      $('robloxStatus').innerHTML = m.connected
+        ? `<b style="color:#2ec27e">● Roblox conectado</b> · ${m.dancers} na pista`
+        : '<b style="color:#ff6b6b">● Roblox não conectado</b> (dê Play no Studio)';
+    }
+    if (m.type === 'roblox:join') log(`<span class="ok">🧱 ${esc(m.tiktokNick)} entrou como ${esc(m.robloxName)}</span>`);
+    if (m.type === 'roblox:feedback' && m.ok === false) log(`<span style="color:#ff6b6b">✖ ${esc(m.robloxName || '')}: ${esc(m.reason)}</span>`);
     if (m.type === 'music:state') {
       const mu = m.music; musicPaused = mu.paused;
       $('music').innerHTML = mu.trackCount === 0 ? '⚠ Nenhuma música na pasta <code>musicas</code>'

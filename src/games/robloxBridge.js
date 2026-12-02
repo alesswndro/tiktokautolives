@@ -1,0 +1,118 @@
+// Ponte com o Roblox: o jogo no Roblox Studio busca eventos aqui (GET /roblox/events)
+// e mostra os avatares 3D. Este módulo só traduz chat/presentes/curtidas em eventos.
+//
+// Comandos no chat:
+//   !rbx NickDoRoblox   (ou !roblox NickDoRoblox) -> entra na pista com o avatar do Roblox
+//   1, 2, 3                                       -> troca entre as danças grátis
+import crypto from 'node:crypto';
+
+const ROBLOX_NAME = /^[A-Za-z0-9_]{3,20}$/; // regra de nome de usuário do Roblox
+const JOIN_CMD = /^\s*!(?:rbx|roblox)\s+@?(\S+)\s*$/i;
+
+export class RobloxBridgeGame {
+  constructor({ onState, key }) {
+    this.id = 'roblox';
+    this.title = 'Pista 3D (Roblox)';
+    this.onState = onState;
+    this.key = key;
+    this.boot = crypto.randomUUID(); // muda se o programa reiniciar, pro Roblox zerar a contagem
+    this.events = []; // { seq, type, ... }
+    this.seq = 0;
+    this.running = false;
+    this.lastPoll = 0;
+    this.registered = new Map(); // tiktokId -> robloxName
+    this.likeBuffer = new Map(); // agrupa curtidas pra não inundar o Roblox
+    this.likeTimer = null;
+  }
+
+  start() {
+    this.running = true;
+    this.likeTimer = setInterval(() => this.flushLikes(), 1500);
+  }
+
+  stop() {
+    this.running = false;
+    clearInterval(this.likeTimer);
+    this.push({ type: 'clear' });
+    this.registered.clear();
+    this.onState({ type: 'game:stopped' });
+  }
+
+  snapshot() {
+    return [{ type: 'roblox:status', ...this.publicStatus() }];
+  }
+
+  publicStatus() {
+    return { connected: Date.now() - this.lastPoll < 5000, lastPoll: this.lastPoll, dancers: this.registered.size };
+  }
+
+  push(evt) {
+    this.events.push({ seq: ++this.seq, t: Date.now(), ...evt });
+    if (this.events.length > 500) this.events.splice(0, this.events.length - 500);
+  }
+
+  // Chamado pelo Roblox. Retorna eventos depois de `since`.
+  poll(since) {
+    const wasConnected = this.publicStatus().connected;
+    this.lastPoll = Date.now();
+    if (!wasConnected) this.onState({ type: 'roblox:status', ...this.publicStatus() });
+    return { boot: this.boot, last: this.seq, events: this.events.filter(e => e.seq > since) };
+  }
+
+  // Resposta do Roblox (ex.: nick não existe)
+  feedback(fb) {
+    if (fb.ok === false && fb.tiktokId) {
+      this.registered.delete(fb.tiktokId);
+      this.onState({ type: 'roblox:status', ...this.publicStatus() });
+    }
+    this.onState({ type: 'roblox:feedback', ...fb });
+  }
+
+  handleChat({ uniqueId, nickname, comment }) {
+    if (!this.running) return 0;
+    const join = JOIN_CMD.exec(comment);
+    if (join) {
+      const robloxName = join[1];
+      if (!ROBLOX_NAME.test(robloxName)) {
+        this.onState({ type: 'roblox:feedback', ok: false, tiktokNick: nickname, robloxName, reason: 'nick inválido' });
+        return 0;
+      }
+      this.registered.set(uniqueId, robloxName);
+      this.push({ type: 'join', tiktokId: uniqueId, tiktokNick: nickname, robloxName });
+      this.onState({ type: 'roblox:join', tiktokNick: nickname, robloxName });
+      this.onState({ type: 'roblox:status', ...this.publicStatus() });
+      return 0;
+    }
+    const n = Number(comment.trim());
+    if (this.registered.has(uniqueId) && [1, 2, 3].includes(n)) {
+      this.push({ type: 'dance', tiktokId: uniqueId, index: n });
+    } else if (this.registered.has(uniqueId)) {
+      this.push({ type: 'active', tiktokId: uniqueId }); // falou no chat: não sai por inatividade
+    }
+    return 0;
+  }
+
+  handleGift(user, giftName, diamonds, count) {
+    if (!this.running) return;
+    // quem manda presente sem ter registrado nick entra com avatar padrão
+    this.push({ type: 'gift', tiktokId: user.uniqueId, tiktokNick: user.nickname, giftName, diamonds, count });
+    this.onState({ type: 'roblox:gift', user, giftName, count, total: diamonds * count });
+  }
+
+  handleLike(user, count) {
+    if (!this.running || !this.registered.has(user.uniqueId)) return;
+    this.likeBuffer.set(user.uniqueId, (this.likeBuffer.get(user.uniqueId) || 0) + count);
+  }
+
+  flushLikes() {
+    for (const [tiktokId, count] of this.likeBuffer) this.push({ type: 'like', tiktokId, count: Math.min(count, 15) });
+    this.likeBuffer.clear();
+    // avisa o painel se o Roblox parou de buscar eventos
+    if (this.lastPoll && !this.publicStatus().connected && !this.warnedDisconnect) {
+      this.warnedDisconnect = true;
+      this.onState({ type: 'roblox:status', ...this.publicStatus() });
+    } else if (this.publicStatus().connected) {
+      this.warnedDisconnect = false;
+    }
+  }
+}

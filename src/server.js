@@ -9,6 +9,8 @@ import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
 import { DanceFloorGame } from './games/danceFloor.js';
+import { RobloxBridgeGame } from './games/robloxBridge.js';
+import crypto from 'node:crypto';
 import { Leaderboard } from './leaderboard.js';
 import { MusicPlayer } from './music.js';
 
@@ -54,6 +56,21 @@ register(new DanceFloorGame({
   onState: broadcast,
 }));
 
+// Chave que o jogo do Roblox precisa mandar (protege a URL se você usar túnel público)
+function loadRobloxKey() {
+  const file = path.join(__dirname, '..', 'data', 'roblox-key.txt');
+  if (process.env.ROBLOX_KEY) return process.env.ROBLOX_KEY;
+  try { return fs.readFileSync(file, 'utf8').trim(); } catch { /* gera uma nova */ }
+  const key = crypto.randomBytes(12).toString('hex');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, key);
+  return key;
+}
+const robloxKey = loadRobloxKey();
+const roblox = new RobloxBridgeGame({ onState: broadcast, key: robloxKey });
+register(roblox);
+status.robloxKey = robloxKey;
+
 let game = null;
 function switchGame(id) {
   if (!games[id] || game?.id === id) return;
@@ -61,6 +78,7 @@ function switchGame(id) {
   game = games[id];
   game.start();
   setStatus({ activeGame: id });
+  for (const msg of game.snapshot?.() ?? []) broadcast(msg);
 }
 
 // ---------- Eventos da live (reais ou simulados caem aqui) ----------
@@ -169,6 +187,8 @@ const FAKE_NAMES = ['joao_gamer', 'mari.silva', 'pedrinho', 'ana_br', 'lucas777'
   'isa_dancer', 'kaique', 'sofia.s2', 'bruno_rj', 'nina.ok', 'vitor_sp'];
 const FAKE_WRONG = ['brasil', 'argentina', 'franca', 'japao', 'eua', 'kkkkk', 'oi', 'italia', 'canada', 'mexico'];
 const FAKE_DANCE_CHAT = ['oi', 'bora dançar', '1', '2', '3', 'kkkkk', 'que dança é essa', 'eu tô aí!', 'salve'];
+const SIM_ROBLOX_NAMES = ['Roblox', 'builderman', 'Shedletsky', 'Stickmasterluke', 'Telamon', 'Merely', 'Builderman'];
+const simRoblox = new Set();
 let simTimer = null;
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -186,11 +206,19 @@ function simTick() {
     const correct = game.round && Math.random() < 0.25 ? game.round.name : null;
     return onChat(user, correct || pick(FAKE_WRONG));
   }
+  if (game?.id === 'roblox') {
+    // contas públicas conhecidas do Roblox, pra testar com avatares que existem de verdade
+    if (!simRoblox.has(name) && Math.random() < 0.5) {
+      simRoblox.add(name);
+      return onChat(user, `!rbx ${pick(SIM_ROBLOX_NAMES)}`);
+    }
+  }
   onChat(user, pick(FAKE_DANCE_CHAT));
 }
 
 function startSimulator() {
   stopSimulator();
+  simRoblox.clear();
   simTimer = setInterval(simTick, 700);
   setStatus({ simulator: true });
 }
@@ -230,8 +258,33 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.webm': 'audio/webm',
 };
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(obj));
+}
+
+// API usada pelo script do Roblox
+function handleRobloxApi(req, res, url) {
+  if (url.searchParams.get('key') !== robloxKey) return sendJson(res, 403, { error: 'chave inválida' });
+  if (url.pathname === '/roblox/events' && req.method === 'GET') {
+    if (game?.id !== 'roblox') return sendJson(res, 200, { boot: roblox.boot, last: roblox.seq, events: [], inactive: true });
+    return sendJson(res, 200, roblox.poll(Number(url.searchParams.get('since')) || 0));
+  }
+  if (url.pathname === '/roblox/feedback' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 10_000) req.destroy(); });
+    req.on('end', () => {
+      try { roblox.feedback(JSON.parse(body)); } catch { /* ignora */ }
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+  sendJson(res, 404, { error: 'não encontrado' });
+}
+
 const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/roblox/')) return handleRobloxApi(req, res, url);
+  const urlPath = decodeURIComponent(url.pathname);
   const isMusic = urlPath.startsWith('/musicas/');
   const root = isMusic ? MUSIC_DIR : PUBLIC_DIR;
   const rel = isMusic ? urlPath.slice('/musicas/'.length) : urlPath === '/' ? 'painel.html' : urlPath;
