@@ -21,6 +21,27 @@ O programa (`iniciar.bat`) lê a live do TikTok. O jogo no Roblox Studio busca o
 3. Teste no painel: mande `!rbx builderman` no campo "Mandar msg como espectador".
 4. No **TikTok LIVE Studio/OBS**: capture a janela do Roblox Studio, recorte só a área do jogo e deixe o **overlay** (`http://localhost:3000/overlay.html`) **por cima** (ele é transparente nesse modo e mostra as notificações e a música).
 
+## Montar a live no OBS (ou TikTok LIVE Studio)
+
+No modo Roblox o overlay é **transparente**: sozinho ele aparece preto. A cena precisa de duas fontes:
+
+```
+CENA
+ ├─ Navegador (overlay)   ← EM CIMA: notificações + música
+ └─ Captura de janela     ← EMBAIXO: o Roblox Studio rodando
+```
+
+1. **Configurações > Vídeo**: resolução base 1080x1920, saída 720x1280, 30 FPS.
+2. **+ > Captura de janela**: janela do Roblox Studio, método "Windows 10 (1903 e posterior)", desmarque "Capturar cursor". Segure **Alt e arraste as bordas** pra recortar só a tela do jogo e use **Transformar > Ajustar à tela**.
+3. **+ > Navegador**: `http://localhost:3000/overlay.html`, 1080x1920, marque "Controlar áudio via OBS". Deixe **acima** da captura.
+4. Se a música ficar duplicada, silencie o "Áudio da área de trabalho" no mixer.
+
+Antes de cada live: `iniciar.bat` aberto com "Pista 3D (Roblox)", Studio em **Play** com o Device Emulator em **Portrait**, e **não minimize o Studio** (captura de janela minimizada fica preta).
+
+**Qualidade:** a captura pega o jogo no tamanho em que ele aparece na tela. Maximize o Studio e encolha os painéis durante a live; um segundo monitor em modo retrato dá a melhor imagem.
+
+O OBS precisa da chave de transmissão do TikTok (nem toda conta tem). Sem ela, monte o mesmo esquema no TikTok LIVE Studio.
+
 ## Tela vertical (9:16) pro TikTok
 
 A câmera foi montada pra live **vertical**, respeitando as áreas que o TikTok cobre (perfil em cima, comentários embaixo). Pra o Studio mostrar o jogo em pé:
