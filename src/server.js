@@ -18,6 +18,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const MUSIC_DIR = path.join(__dirname, '..', 'musicas');
+const SOUNDS_DIR = path.join(__dirname, '..', 'sons'); // efeitos (ex.: sons/top1.mp3 no novo TOP 1)
 
 // ---------- Overlay / painel via WebSocket ----------
 const clients = new Set();
@@ -286,9 +287,10 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/roblox/')) return handleRobloxApi(req, res, url);
   const urlPath = decodeURIComponent(url.pathname);
-  const isMusic = urlPath.startsWith('/musicas/');
-  const root = isMusic ? MUSIC_DIR : PUBLIC_DIR;
-  const rel = isMusic ? urlPath.slice('/musicas/'.length) : urlPath === '/' ? 'painel.html' : urlPath;
+  const audioRoot = urlPath.startsWith('/musicas/') ? MUSIC_DIR : urlPath.startsWith('/sons/') ? SOUNDS_DIR : null;
+  const isMusic = audioRoot !== null;
+  const root = audioRoot ?? PUBLIC_DIR;
+  const rel = isMusic ? urlPath.split('/').slice(2).join('/') : urlPath === '/' ? 'painel.html' : urlPath;
   const file = path.join(root, rel);
   if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';

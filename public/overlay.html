@@ -32,6 +32,28 @@
 // ?preview=1 (usado no painel): mostra tudo, mas não toca som nem controla a playlist
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 const audio = document.getElementById('audio');
+let musicVolume = 0.6, ducking = false;
+
+// Novo TOP 1 no pódio: toca sons/top1.mp3 (já com fade in/out) e abaixa a música de fundo
+const top1Sound = new Audio('/sons/top1.mp3');
+top1Sound.preload = 'auto';
+function setMusicVolume(target, ms = 600) {
+  const from = audio.volume, start = performance.now();
+  (function step(now) {
+    const k = Math.min(1, (now - start) / ms);
+    audio.volume = from + (target - from) * k;
+    if (k < 1) requestAnimationFrame(step);
+  })(start);
+}
+function playTop1() {
+  if (PREVIEW) return;
+  ducking = true;
+  setMusicVolume(musicVolume * 0.12);
+  top1Sound.currentTime = 0;
+  top1Sound.volume = 1;
+  top1Sound.play().catch(() => { ducking = false; setMusicVolume(musicVolume); }); // sem o arquivo: só não toca
+}
+top1Sound.addEventListener('ended', () => { ducking = false; setMusicVolume(musicVolume, 1500); });
 const now = document.getElementById('now');
 let current = null, ws, trackId = null;
 
@@ -45,7 +67,8 @@ function applyMusic(m) {
   now.classList.toggle('paused', m.paused);
   document.getElementById('nowText').textContent = c ? `${c.title}${c.requestedBy ? ' · pedida por ' + c.requestedBy : ''}` : '';
   if (PREVIEW) return;
-  audio.volume = m.volume;
+  musicVolume = m.volume;
+  if (!ducking) audio.volume = m.volume;
   if (!c) { audio.pause(); trackId = null; return; }
   if (c.id !== trackId) { trackId = c.id; audio.src = c.url; }
   if (m.paused) audio.pause();
@@ -61,6 +84,8 @@ function connect() {
       document.getElementById('game').src = `/games/${current}.html`;
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
+    } else if (m.type === 'roblox:top' && m.newFirst) {
+      playTop1();
     } else if (m.type === 'music:changed') {
       now.classList.remove('changed'); void now.offsetWidth; now.classList.add('changed');
     }

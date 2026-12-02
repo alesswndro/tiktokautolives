@@ -4,3 +4,5 @@ data/*.txt
 .env
 musicas/*
 !musicas/LEIA-ME.txt
+sons/*
+!sons/LEIA-ME.txt

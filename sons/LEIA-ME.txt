@@ -1,0 +1,8 @@
+Efeitos sonoros da live.
+
+top1.mp3 -> toca quando alguém vira o NOVO TOP 1 no pódio do Roblox.
+           Já deve vir cortado e com fade in/out (o programa toca do começo ao fim
+           e abaixa a música de fundo enquanto isso).
+
+Se o arquivo não existir, nada toca (não dá erro).
+Cuidado com direitos autorais: música famosa pode fazer o TikTok silenciar a live.
