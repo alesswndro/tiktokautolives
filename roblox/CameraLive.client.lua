@@ -8,10 +8,10 @@
 	Pra enquadrar melhor, mexa em CAM_POS / LOOK_AT / FOV.
 ]]
 
-local CAM_POS = Vector3.new(0, 32, 42) -- de onde a câmera olha
-local LOOK_AT = Vector3.new(0, 6, -26) -- pra onde ela olha
-local FOV = 60
-local SWAY = 2.5 -- balanço lateral suave (0 = parada)
+local CAM_POS = Vector3.new(0, 17, 16) -- de onde a câmera olha
+local LOOK_AT = Vector3.new(0, 9, -22) -- pra onde ela olha
+local FOV = 55
+local SWAY = 1.5 -- balanço lateral suave (0 = parada)
 
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")

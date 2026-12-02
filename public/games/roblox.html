@@ -8,7 +8,7 @@
   /* Fundo transparente: no LIVE Studio/OBS, deixe esta fonte POR CIMA da captura do Roblox */
   html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
   body { font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #fff; }
-  #toasts { position: absolute; top: 90px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  #toasts { position: absolute; z-index: 2; top: 90px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .toast { font-size: 40px; font-weight: 700; padding: 10px 34px; border-radius: 50px; border: 6px solid #2a1458; box-shadow: 0 8px 0 #2a1458;
            background: #3ddc84; -webkit-text-stroke: 6px #2a1458; paint-order: stroke fill; animation: pop 3.4s forwards; white-space: nowrap;
            max-width: 1040px; overflow: hidden; text-overflow: ellipsis; }
@@ -19,7 +19,15 @@
 </head>
 <body>
 <div id="toasts"></div>
+<div id="previewHint" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;
+  font-size:54px;line-height:1.4;color:#ffffff99;padding:80px;
+  background:repeating-conic-gradient(#ffffff0d 0 25%, transparent 0 50%) 0 0/80px 80px">
+  Modo Roblox<br>Este overlay é transparente:<br>só mostra notificações e música<br>POR CIMA da captura do Roblox</div>
 <script>
+// dentro da prévia do painel (overlay.html?preview=1) mostra o aviso; na live fica invisível
+try {
+  if (new URLSearchParams(parent.location.search).has('preview')) document.getElementById('previewHint').style.display = 'flex';
+} catch { /* fora do overlay */ }
 function toast(text, cls = '') {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');

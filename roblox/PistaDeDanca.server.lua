@@ -22,7 +22,9 @@ local CONFIG = {
 	SUPERSTAR_DIAMONDS = 100, -- presente a partir disso vira SUPERSTAR no palco
 	CROWN_SECONDS = 60,
 	SUPERSTAR_SECONDS = 30,
-	SUPERSTAR_SCALE = 2.5,
+	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
+	SUPERSTAR_SCALE = 3.2,
+	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
 }
 
 -- Danças grátis (chat digita 1, 2 ou 3). Estas são as danças padrão do Roblox.
@@ -58,9 +60,9 @@ end
 ----------------------------------------------------------------------------------
 local FLOOR_TOP = 0.2
 local TILE = 6
-local COLS, ROWS = 7, 10 -- pista de 42 x 60 studs
-local FLOOR_MIN_Z = -50
-local STAGE_CENTER = Vector3.new(0, 0, -56)
+local COLS, ROWS = 7, 8 -- pista de 42 x 48 studs
+local FLOOR_MIN_Z = -44
+local STAGE_CENTER = Vector3.new(0, 0, -50)
 local STAGE_TOP = FLOOR_TOP + 3
 local PALETTE = {
 	Color3.fromRGB(255, 47, 208),
@@ -107,10 +109,12 @@ if baseplate and baseplate:IsA("BasePart") then
 end
 
 -- Iluminação de balada
+local B = CONFIG.BRIGHTNESS
 Lighting.ClockTime = 0
-Lighting.Brightness = 1
-Lighting.Ambient = Color3.fromRGB(60, 40, 100)
-Lighting.OutdoorAmbient = Color3.fromRGB(40, 30, 80)
+Lighting.Brightness = 2 * B
+Lighting.Ambient = Color3.fromRGB(math.min(255, 120 * B), math.min(255, 100 * B), math.min(255, 160 * B))
+Lighting.OutdoorAmbient = Color3.fromRGB(math.min(255, 100 * B), math.min(255, 90 * B), math.min(255, 140 * B))
+Lighting.ExposureCompensation = 0.4 * B
 Lighting.FogEnd = 100000
 for _, e in ipairs(Lighting:GetChildren()) do
 	if e.Name == "PistaFX" then
@@ -166,7 +170,27 @@ for _, side in ipairs({ -1, 1 }) do
 		})
 	end
 end
-part({ Name = "Fundo", Size = Vector3.new(COLS * TILE + 8, 50, 2), Position = Vector3.new(0, 25, -66), Color = wallColor })
+part({ Name = "Fundo", Size = Vector3.new(COLS * TILE + 8, 50, 2), Position = Vector3.new(0, 25, -60), Color = wallColor })
+
+-- Luz branca de frente (ilumina o rosto dos avatares) + luzes em cima da pista
+local front = part({ Name = "LuzFrente", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 24, 12), Transparency = 1, CanCollide = false })
+front.CFrame = CFrame.lookAt(front.Position, Vector3.new(0, 0, -24)) * CFrame.Angles(math.rad(90), 0, 0)
+local frontLight = Instance.new("SpotLight")
+frontLight.Face = Enum.NormalId.Bottom
+frontLight.Brightness = 2.5 * B
+frontLight.Range = 60
+frontLight.Angle = 90
+frontLight.Color = Color3.fromRGB(255, 245, 235)
+frontLight.Shadows = false
+frontLight.Parent = front
+for _, z in ipairs({ -38, -24, -10 }) do
+	local p = part({ Name = "LuzTeto", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 16, z), Transparency = 1, CanCollide = false })
+	local pl = Instance.new("PointLight")
+	pl.Brightness = 1.2 * B
+	pl.Range = 30
+	pl.Color = Color3.fromRGB(235, 225, 255)
+	pl.Parent = p
+end
 
 -- Palco do SUPERSTAR
 part({
@@ -206,7 +230,7 @@ for _, x in ipairs({ -15, 15 }) do
 		Name = "Globo",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		Position = Vector3.new(x, 30, -30),
+		Position = Vector3.new(x, 30, -26),
 		Material = Enum.Material.Foil,
 		Color = Color3.fromRGB(220, 220, 230),
 		Reflectance = 0.5,
@@ -235,7 +259,7 @@ for i, x in ipairs({ -15, -5, 5, 15 }) do
 end
 
 -- Placa no fundo: título, regras e linha de status
-local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 22, 0.5), Position = Vector3.new(0, 30, -64.6), Color = Color3.fromRGB(12, 8, 28) })
+local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 22, 0.5), Position = Vector3.new(0, 27, -58.6), Color = Color3.fromRGB(12, 8, 28) })
 local gui = Instance.new("SurfaceGui")
 gui.Face = Enum.NormalId.Back -- virada pra câmera
 gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
@@ -323,8 +347,8 @@ local superstar = nil -- { id, untilT }
 local superstarQueue = {}
 
 local SLOTS = {}
-for x = -18, 18, 5 do
-	for z = FLOOR_MIN_Z + 4, FLOOR_MIN_Z + ROWS * TILE - 4, 6 do
+for x = -18, 18, 6 do
+	for z = FLOOR_MIN_Z + 4, FLOOR_MIN_Z + ROWS * TILE - 12, 6 do -- a frente fica livre pra não cortar os pés
 		table.insert(SLOTS, Vector3.new(x, FLOOR_TOP, z))
 	end
 end
@@ -499,6 +523,7 @@ local function createDancer(job)
 	hrp.Anchored = true
 	model.Parent = dancersFolder
 
+	model:ScaleTo(CONFIG.DANCER_SCALE)
 	local jitter = Vector3.new(math.random() * 2 - 1, 0, math.random() * 2 - 1)
 	local home = SLOTS[slot] + jitter
 	local yaw = math.pi + (math.random() - 0.5) * 0.5 -- de frente pra câmera
@@ -596,7 +621,7 @@ local function endSuperstar()
 	superstar = nil
 	starLight.Brightness = 0
 	if d then
-		d.model:ScaleTo(1)
+		d.model:ScaleTo(CONFIG.DANCER_SCALE)
 		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
 		d.nameLabel.TextColor3 = d.crownUntil > os.clock() and Color3.fromRGB(255, 229, 122) or Color3.new(1, 1, 1)
 	end
