@@ -1,5 +1,6 @@
 // Jogo "Adivinhe a Bandeira": mostra uma bandeira, o chat digita o país.
 // Primeiro a acertar leva mais pontos; quem acerta depois ainda leva um pouco.
+import { normalize, shuffle } from '../util.js';
 
 const COUNTRIES = [
   ['br', 'Brasil', ['brazil']],
@@ -63,25 +64,6 @@ const COUNTRIES = [
   ['at', 'Áustria', ['austria']],
   ['hu', 'Hungria', ['hungary']],
 ];
-
-export function normalize(text) {
-  return String(text)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 // Dica: revela letras aos poucos ("B _ _ s _ l")
 function buildHint(name, revealRatio) {
@@ -161,6 +143,11 @@ export class GuessFlagGame {
       totalSeconds: this.roundSeconds,
       winners: r.winners,
     };
+  }
+
+  // mensagens enviadas a um overlay que acabou de abrir
+  snapshot() {
+    return this.round ? [{ type: 'round:update', round: this.publicRound() }] : [];
   }
 
   emitRound() {

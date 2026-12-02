@@ -1,8 +1,22 @@
 # TikTok Auto Lives
 
-Programa local que transforma sua live do TikTok em um jogo interativo: o chat joga, presentes dão pontos, e as rodadas rodam sozinhas em loop.
+Programa local que transforma sua live do TikTok em um jogo interativo: o chat joga, presentes têm efeito na tela e tudo roda sozinho.
 
-Jogo incluído: **Adivinhe a Bandeira**. O chat digita o nome do país, o primeiro a acertar leva mais pontos e o ranking aparece na tela.
+## Jogos
+
+Troque o jogo ativo pelo painel. O overlay troca junto, sem mexer no LIVE Studio/OBS.
+
+### Pista de Dança (padrão)
+- Comentou qualquer coisa: entra na pista com o próprio nick (e foto de perfil, quando disponível)
+- `1`, `2` ou `3` no chat: troca entre as danças grátis (Balanço, Pulinho, Braços pra Cima)
+- Rosa ou qualquer presente: troca pra próxima dança especial (Giro, Robô, Vai e Vem, Polichinelo)
+- Presente de 10+ moedas: coroa por 1 minuto
+- Presente de 100+ moedas: vira SUPERSTAR, gigante no centro com holofote, por 30s (fila se tiver mais de um)
+- Curtidas: corações saem do dançarino
+- Máximo de 40 na pista (`MAX_DANCERS`); quem fica 5 min parado sai, e se lotar sai o mais inativo
+
+### Adivinhe a Bandeira
+O chat digita o nome do país; o primeiro a acertar leva mais pontos e o ranking aparece na tela. Presentes viram pontos no ranking.
 
 ## Como funciona
 
@@ -13,9 +27,10 @@ TikTok LIVE ──(chat/presentes)──▶ programa (Node.js) ──(WebSocket)
 ```
 
 - `src/server.js`: conecta na live (lib não oficial `tiktok-live-connector`), roda o jogo, serve o painel e o overlay
-- `src/games/guessFlag.js`: lógica do jogo
-- `public/painel.html`: painel de controle (conectar, pausar, simulador)
-- `public/overlay.html`: tela do jogo em 1080×1920 (vertical)
+- `src/games/*.js`: lógica de cada jogo
+- `public/games/*.html`: visual de cada jogo (1080×1920, vertical)
+- `public/overlay.html`: URL única do overlay, carrega o jogo ativo
+- `public/painel.html`: painel de controle (trocar jogo, conectar, simulador, presentes de teste)
 
 ## Rodando
 
@@ -37,7 +52,9 @@ Variáveis opcionais:
 |---|---|
 | `TIKTOK_USERNAME` | conecta automaticamente ao iniciar |
 | `EULER_API_KEY` | chave do serviço de assinatura usado pela lib (sem ela, limite baixo de conexões) |
-| `ROUND_SECONDS` | duração da rodada (padrão 25) |
+| `GAME` | jogo inicial: `pista-de-danca` (padrão) ou `guess-flag` |
+| `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
+| `MAX_DANCERS` | limite de dançarinos (padrão 40) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |
 | `PORT` | porta (padrão 3000) |
 
@@ -45,4 +62,6 @@ Variáveis opcionais:
 
 - A conexão com a live usa uma API **não oficial** (engenharia reversa). Pode quebrar quando o TikTok muda algo.
 - O programa **lê** a live; quem transmite é o TikTok LIVE Studio/OBS. Precisa ter acesso a LIVE na conta.
+- Na tela do celular, o TikTok cobre a parte de baixo com comentários e presentes. Os dançarinos da frente da pista podem ficar parcialmente cobertos.
+- Sem música incluída: use áudio próprio/licenciado no LIVE Studio (música com direitos autorais pode silenciar ou derrubar a live).
 - Bandeiras: [flag-icons](https://github.com/lipis/flag-icons) (MIT).

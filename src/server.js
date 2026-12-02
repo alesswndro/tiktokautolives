@@ -1,6 +1,6 @@
-// Programa local: conecta na live do TikTok, roda o jogo e manda tudo pro overlay.
+// Programa local: conecta na live do TikTok, roda o jogo ativo e manda tudo pro overlay.
 // O overlay (http://localhost:3000/overlay.html) é capturado no TikTok LIVE Studio / OBS
-// como "Browser Source" / "Fonte de navegador".
+// como "Fonte de navegador". Ele mostra sozinho o jogo que estiver ativo no painel.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
+import { DanceFloorGame } from './games/danceFloor.js';
 import { Leaderboard } from './leaderboard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,20 +23,40 @@ function broadcast(msg) {
 }
 
 const leaderboard = new Leaderboard(path.join(__dirname, '..', 'data', 'leaderboard.json'));
-const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0 };
+const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [] };
 
-const game = new GuessFlagGame({
+// ---------- Jogos ----------
+const games = {};
+function register(game) {
+  games[game.id] = game;
+  status.games.push({ id: game.id, title: game.title });
+}
+
+register(new GuessFlagGame({
   roundSeconds: Number(process.env.ROUND_SECONDS) || 25,
   onState: evt => {
     broadcast(evt);
     if (evt.type === 'round:end') broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
   },
-});
+}));
+register(new DanceFloorGame({
+  maxDancers: Number(process.env.MAX_DANCERS) || 40,
+  onState: broadcast,
+}));
+
+let game = null;
+function switchGame(id) {
+  if (!games[id] || game?.id === id) return;
+  game?.stop();
+  game = games[id];
+  game.start();
+  setStatus({ activeGame: id });
+}
 
 // ---------- Eventos da live (reais ou simulados caem aqui) ----------
 function onChat(user, comment) {
   broadcast({ type: 'chat', user, comment });
-  const points = game.handleChat({ ...user, comment });
+  const points = game?.handleChat({ ...user, comment }) || 0;
   if (points > 0) {
     leaderboard.add(user, points);
     broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
@@ -43,11 +64,17 @@ function onChat(user, comment) {
 }
 
 function onGift(user, giftName, diamonds, count) {
-  // Presente = pontos extras no placar (1 diamante = 1 ponto) + destaque na tela
+  broadcast({ type: 'gift', user, giftName, count, diamonds });
+  if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count);
+  // Jogos sem regra própria de presente: 1 diamante = 1 ponto no ranking
   const bonus = Math.max(1, diamonds * count);
   leaderboard.add(user, bonus);
-  broadcast({ type: 'gift', user, giftName, count, bonus });
+  broadcast({ type: 'gift:bonus', user, giftName, count, bonus });
   broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
+}
+
+function onLike(user, count) {
+  game?.handleLike?.(user, count);
 }
 
 function toUser(u = {}) {
@@ -84,7 +111,10 @@ async function connectTikTok(username) {
     if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
     onGift(toUser(d.user), d.giftDetails?.giftName || 'Presente', d.giftDetails?.diamondCount || 1, d.repeatCount || 1);
   });
-  connection.on(WebcastEvent.LIKE, d => setStatus({ likes: d.totalLikeCount ?? status.likes }));
+  connection.on(WebcastEvent.LIKE, d => {
+    setStatus({ likes: d.totalLikeCount ?? status.likes });
+    onLike(toUser(d.user), d.likeCount || 1);
+  });
   connection.on(WebcastEvent.ROOM_USER, d => setStatus({ viewers: d.viewerCount ?? status.viewers }));
   connection.on(WebcastEvent.FOLLOW, d => broadcast({ type: 'follow', user: toUser(d.user) }));
   connection.on(WebcastEvent.DISCONNECTED, () => scheduleReconnect(username));
@@ -123,20 +153,34 @@ async function disconnectTikTok() {
 }
 
 // ---------- Simulador (testa sem estar ao vivo) ----------
-const FAKE_NAMES = ['joao_gamer', 'mari.silva', 'pedrinho', 'ana_br', 'lucas777', 'bia.top', 'rafa_pro', 'carol.xd'];
+const FAKE_NAMES = ['joao_gamer', 'mari.silva', 'pedrinho', 'ana_br', 'lucas777', 'bia.top', 'rafa_pro', 'carol.xd',
+  'gabi_lindinha', 'thiago.ofc', 'duda_x', 'felipe99', 'lari.br', 'enzo_zika', 'valentina', 'murilo.gg',
+  'isa_dancer', 'kaique', 'sofia.s2', 'bruno_rj', 'nina.ok', 'vitor_sp'];
 const FAKE_WRONG = ['brasil', 'argentina', 'franca', 'japao', 'eua', 'kkkkk', 'oi', 'italia', 'canada', 'mexico'];
+const FAKE_DANCE_CHAT = ['oi', 'bora dançar', '1', '2', '3', 'kkkkk', 'que dança é essa', 'eu tô aí!', 'salve'];
 let simTimer = null;
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function simTick() {
+  const name = pick(FAKE_NAMES);
+  const user = { uniqueId: name, nickname: name, avatar: null };
+  const r = Math.random();
+  if (r < 0.06) {
+    // maioria rosas, de vez em quando presente maior
+    const [giftName, diamonds] = pick([['Rosa', 1], ['Rosa', 1], ['Rosa', 1], ['Rosquinha', 30], ['Chapéu', 99], ['Leão', 100]]);
+    return onGift(user, giftName, diamonds, 1);
+  }
+  if (r < 0.2) return onLike(user, 1 + Math.floor(Math.random() * 5));
+  if (game?.id === 'guess-flag') {
+    const correct = game.round && Math.random() < 0.25 ? game.round.name : null;
+    return onChat(user, correct || pick(FAKE_WRONG));
+  }
+  onChat(user, pick(FAKE_DANCE_CHAT));
+}
 
 function startSimulator() {
   stopSimulator();
-  simTimer = setInterval(() => {
-    const name = FAKE_NAMES[Math.floor(Math.random() * FAKE_NAMES.length)];
-    const user = { uniqueId: name, nickname: name, avatar: null };
-    if (Math.random() < 0.05) return onGift(user, 'Rosa', 1, 1 + Math.floor(Math.random() * 5));
-    // ~25% de chance de mandar a resposta certa
-    const correct = game.round && Math.random() < 0.25 ? game.round.name : null;
-    onChat(user, correct || FAKE_WRONG[Math.floor(Math.random() * FAKE_WRONG.length)]);
-  }, 900);
+  simTimer = setInterval(simTick, 700);
   setStatus({ simulator: true });
 }
 
@@ -147,16 +191,19 @@ function stopSimulator() {
 }
 
 // ---------- Comandos vindos do painel ----------
+const TEST_USER = { uniqueId: 'voce', nickname: 'Você (teste)', avatar: null };
 function handleCommand(cmd) {
   switch (cmd.action) {
     case 'connect': return cmd.username && connectTikTok(String(cmd.username).replace(/^@/, '').trim());
     case 'disconnect': return disconnectTikTok();
-    case 'game:start': return game.start();
-    case 'game:stop': return game.stop();
-    case 'game:skip': return game.round && game.endRound();
+    case 'game:switch': return switchGame(cmd.id);
+    case 'game:start': return game?.start();
+    case 'game:stop': return game?.stop();
+    case 'game:skip': return game?.round && game.endRound();
     case 'sim:start': return startSimulator();
     case 'sim:stop': return stopSimulator();
-    case 'sim:chat': return onChat({ uniqueId: 'voce', nickname: 'Você (teste)', avatar: null }, String(cmd.text || ''));
+    case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
+    case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rosa', Number(cmd.diamonds) || 1, 1);
     case 'leaderboard:reset':
       leaderboard.reset();
       return broadcast({ type: 'leaderboard', top: [] });
@@ -180,7 +227,7 @@ wss.on('connection', ws => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'status', status }));
   ws.send(JSON.stringify({ type: 'leaderboard', top: leaderboard.top(5) }));
-  if (game.round) ws.send(JSON.stringify({ type: 'round:update', round: game.publicRound() }));
+  for (const msg of game?.snapshot?.() ?? []) ws.send(JSON.stringify(msg));
   ws.on('message', raw => {
     try { handleCommand(JSON.parse(raw)); } catch (e) { console.error('comando inválido', e.message); }
   });
@@ -191,5 +238,6 @@ server.listen(PORT, () => {
   console.log(`\n  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);
-  if (process.env.AUTOSTART !== '0') game.start(); // modo automático: o jogo roda sozinho em loop
+  // modo automático: o jogo escolhido já começa rodando
+  if (process.env.AUTOSTART !== '0') switchGame(games[process.env.GAME] ? process.env.GAME : 'pista-de-danca');
 });
