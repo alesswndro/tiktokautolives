@@ -21,6 +21,17 @@ O programa (`iniciar.bat`) lê a live do TikTok. O jogo no Roblox Studio busca o
 3. Teste no painel: mande `!rbx builderman` no campo "Mandar msg como espectador".
 4. No **TikTok LIVE Studio/OBS**: capture a janela do Roblox Studio, recorte só a área do jogo e deixe o **overlay** (`http://localhost:3000/overlay.html`) **por cima** (ele é transparente nesse modo e mostra as notificações e a música).
 
+## Tela vertical (9:16) pro TikTok
+
+A câmera foi montada pra live **vertical**, respeitando as áreas que o TikTok cobre (perfil em cima, comentários embaixo). Pra o Studio mostrar o jogo em pé:
+
+1. Aba **Test** > **Device** (Device Emulator). Aparece uma barra em cima da tela do jogo.
+2. Escolha um celular (ex.: um iPhone ou Pixel) e clique no botão de **girar/orientação** até ficar em **retrato (Portrait)**.
+3. Opcional: em **Manage Devices**, crie um aparelho com resolução **1080 x 1920** pra captura ficar mais nítida.
+4. Aperte **Play**. Os controles de toque (joystick/pulo) são escondidos pelo `CameraLive`.
+
+No LIVE Studio/OBS, capture só a área do jogo em pé e estique pra tela toda.
+
 ## Danças em alta
 
 Os presentes trocam pra próxima dança da lista `SPECIAL_DANCES` (no começo do script). Pra colocar as trends:

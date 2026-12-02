@@ -3,19 +3,43 @@
 
 	ONDE COLOCAR: StarterPlayer > StarterPlayerScripts (LocalScript)
 
-	Deixa a câmera parada mostrando a pista inteira e esconde a interface do Roblox
-	(chat, lista de jogadores, menu) pra captura ficar limpa no LIVE Studio/OBS.
-	Pra enquadrar melhor, mexa em CAM_POS / LOOK_AT / FOV.
+	Câmera fixa pensada pra live VERTICAL (9:16). Use o Device Emulator do Studio
+	em modo retrato (veja roblox/COMO-INSTALAR.md). Esconde chat, lista de jogadores
+	e controles de toque pra captura ficar limpa.
+
+	Enquadramento calculado pras áreas que o TikTok cobre:
+	  0-14% da altura: perfil/espectadores  → nada importante
+	  14-30%: placa com as regras
+	  35-70%: dançarinos e palco do superstar
+	  70-100%: comentários/presentes → só chão decorativo
+	Pra ajustar, mexa em CAM_POS / LOOK_AT / FOV.
 ]]
 
-local CAM_POS = Vector3.new(0, 17, 16) -- de onde a câmera olha
-local LOOK_AT = Vector3.new(0, 9, -22) -- pra onde ela olha
-local FOV = 55
-local SWAY = 1.5 -- balanço lateral suave (0 = parada)
+local CAM_POS = Vector3.new(0, 30, 20) -- de onde a câmera olha
+local LOOK_AT = Vector3.new(0, 10, -26) -- pra onde ela olha
+local FOV = 70 -- vertical
+local SWAY = 1 -- balanço lateral suave (0 = parada)
 
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+
+-- no emulador de celular aparecem joystick e botão de pulo: some com eles
+pcall(function()
+	GuiService.TouchControlsEnabled = false
+end)
+task.spawn(function()
+	local ok, playerModule = pcall(function()
+		return require(Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10))
+	end)
+	if ok and playerModule then
+		pcall(function()
+			playerModule:GetControls():Disable()
+		end)
+	end
+end)
 
 local camera = workspace.CurrentCamera
 

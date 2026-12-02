@@ -23,7 +23,7 @@ local CONFIG = {
 	CROWN_SECONDS = 60,
 	SUPERSTAR_SECONDS = 30,
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
-	SUPERSTAR_SCALE = 3.2,
+	SUPERSTAR_SCALE = 2.6,
 	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
 }
 
@@ -60,7 +60,7 @@ end
 ----------------------------------------------------------------------------------
 local FLOOR_TOP = 0.2
 local TILE = 6
-local COLS, ROWS = 7, 8 -- pista de 42 x 48 studs
+local COLS, ROWS = 5, 8 -- pista de 30 x 48 studs (estreita: a live é vertical 9:16)
 local FLOOR_MIN_Z = -44
 local STAGE_CENTER = Vector3.new(0, 0, -50)
 local STAGE_TOP = FLOOR_TOP + 3
@@ -195,14 +195,14 @@ end
 -- Palco do SUPERSTAR
 part({
 	Name = "Palco",
-	Size = Vector3.new(26, 3, 12),
+	Size = Vector3.new(22, 3, 12),
 	Position = STAGE_CENTER + Vector3.new(0, FLOOR_TOP + 1.5, 0),
 	Color = Color3.fromRGB(30, 20, 60),
 	Material = Enum.Material.SmoothPlastic,
 })
 part({
 	Name = "BordaPalco",
-	Size = Vector3.new(26.4, 0.4, 0.4),
+	Size = Vector3.new(22.4, 0.4, 0.4),
 	Position = STAGE_CENTER + Vector3.new(0, STAGE_TOP, 6),
 	Material = Enum.Material.Neon,
 	Color = Color3.fromRGB(255, 210, 63),
@@ -225,12 +225,12 @@ starLight.Parent = starLightPart
 
 -- Globos espelhados
 local balls = {}
-for _, x in ipairs({ -15, 15 }) do
+for _, x in ipairs({ -11, 11 }) do
 	local ball = part({
 		Name = "Globo",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(5, 5, 5),
-		Position = Vector3.new(x, 30, -26),
+		Position = Vector3.new(x, 33, -40),
 		Material = Enum.Material.Foil,
 		Color = Color3.fromRGB(220, 220, 230),
 		Reflectance = 0.5,
@@ -246,7 +246,7 @@ end
 
 -- Holofotes que varrem a pista
 local spots = {}
-for i, x in ipairs({ -15, -5, 5, 15 }) do
+for i, x in ipairs({ -12, -4, 4, 12 }) do
 	local s = part({ Name = "Holofote", Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 40, -20), Transparency = 1, CanCollide = false })
 	local sl = Instance.new("SpotLight")
 	sl.Face = Enum.NormalId.Bottom
@@ -259,11 +259,11 @@ for i, x in ipairs({ -15, -5, 5, 15 }) do
 end
 
 -- Placa no fundo: título, regras e linha de status
-local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 22, 0.5), Position = Vector3.new(0, 27, -58.6), Color = Color3.fromRGB(12, 8, 28) })
+local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 14, 0.5), Position = Vector3.new(0, 27, -58.6), Color = Color3.fromRGB(12, 8, 28) })
 local gui = Instance.new("SurfaceGui")
 gui.Face = Enum.NormalId.Back -- virada pra câmera
 gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-gui.CanvasSize = Vector2.new(1260, 660)
+gui.CanvasSize = Vector2.new(1080, 504)
 gui.LightInfluence = 0
 gui.Parent = sign
 local function label(text, y, h, size, color)
@@ -280,12 +280,12 @@ local function label(text, y, h, size, color)
 	l.Parent = gui
 	return l
 end
-label("PISTA DE DANÇA", 10, 150, 130, Color3.fromRGB(255, 210, 63))
-label("Digite  !rbx SEUNICK  no chat pra entrar com seu avatar", 170, 80, 52, Color3.fromRGB(47, 232, 255))
-label("1 / 2 / 3 = trocar dança  •  🌹 presente = dança especial", 255, 70, 44)
-label(("👑 %d+ moedas = coroa  •  ⭐ %d+ moedas = SUPERSTAR"):format(CONFIG.CROWN_DIAMONDS, CONFIG.SUPERSTAR_DIAMONDS), 325, 70, 44)
-local countLabel = label("0 dançando", 410, 70, 52, Color3.fromRGB(255, 95, 162))
-local statusLabel = label("Conectando ao programa...", 490, 150, 46, Color3.fromRGB(200, 200, 255))
+label("PISTA DE DANÇA", 0, 110, 100, Color3.fromRGB(255, 210, 63))
+label("Digite  !rbx SEUNICK  no chat", 105, 60, 50, Color3.fromRGB(47, 232, 255))
+label("1 / 2 / 3 = trocar dança  •  🌹 = dança especial", 170, 50, 38)
+label(("👑 %d+ moedas = coroa  •  ⭐ %d+ = SUPERSTAR"):format(CONFIG.CROWN_DIAMONDS, CONFIG.SUPERSTAR_DIAMONDS), 222, 50, 38)
+local countLabel = label("0 dançando", 285, 55, 46, Color3.fromRGB(255, 95, 162))
+local statusLabel = label("Conectando ao programa...", 345, 140, 40, Color3.fromRGB(200, 200, 255))
 
 -- Animação do cenário
 local t0 = os.clock()
@@ -347,8 +347,8 @@ local superstar = nil -- { id, untilT }
 local superstarQueue = {}
 
 local SLOTS = {}
-for x = -18, 18, 6 do
-	for z = FLOOR_MIN_Z + 4, FLOOR_MIN_Z + ROWS * TILE - 12, 6 do -- a frente fica livre pra não cortar os pés
+for x = -13, 13.1, 5.2 do
+	for z = -42, -18, 6 do -- fileiras da frente ficariam atrás dos comentários do TikTok
 		table.insert(SLOTS, Vector3.new(x, FLOOR_TOP, z))
 	end
 end
@@ -401,12 +401,13 @@ local function placeOnGround(model, pos, groundY, yaw)
 	model:PivotTo(model:GetPivot() - Vector3.new(0, bottom - groundY, 0))
 end
 
+-- w/h em studs: o texto fica menor no fundo da pista, como no mundo real
 local function billboard(adornee, offsetY, w, h)
 	local b = Instance.new("BillboardGui")
 	b.Adornee = adornee
-	b.Size = UDim2.new(0, w, 0, h)
+	b.Size = UDim2.new(w, 0, h, 0)
 	b.StudsOffset = Vector3.new(0, offsetY, 0)
-	b.AlwaysOnTop = true
+	b.AlwaysOnTop = false
 	b.LightInfluence = 0
 	b.MaxDistance = 1000
 	b.Parent = adornee
@@ -531,7 +532,7 @@ local function createDancer(job)
 
 	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
 
-	local nameGui = billboard(head, 2.6, 220, 44)
+	local nameGui = billboard(head, 2.4, 5, 1.1)
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.Size = UDim2.fromScale(1, 1)
 	nameLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -543,7 +544,7 @@ local function createDancer(job)
 	nameLabel.Parent = nameGui
 	Instance.new("UICorner", nameLabel).CornerRadius = UDim.new(0.5, 0)
 
-	local crownGui = billboard(head, 4.6, 70, 70)
+	local crownGui = billboard(head, 3.9, 1.8, 1.8)
 	local crownLabel = Instance.new("TextLabel")
 	crownLabel.Size = UDim2.fromScale(1, 1)
 	crownLabel.BackgroundTransparency = 1
@@ -640,7 +641,7 @@ local function hearts(d, count)
 			if not d.head or not d.head.Parent then
 				return
 			end
-			local b = billboard(d.head, 2, 40, 40)
+			local b = billboard(d.head, 2, 1, 1)
 			local l = Instance.new("TextLabel")
 			l.Size = UDim2.fromScale(1, 1)
 			l.BackgroundTransparency = 1
