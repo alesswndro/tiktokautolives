@@ -27,7 +27,7 @@ A câmera foi montada pra live **vertical**, respeitando as áreas que o TikTok 
 
 1. Aba **Test** > **Device** (Device Emulator). Aparece uma barra em cima da tela do jogo.
 2. Escolha um celular (ex.: um iPhone ou Pixel) e clique no botão de **girar/orientação** até ficar em **retrato (Portrait)**.
-3. Opcional: em **Manage Devices**, crie um aparelho com resolução **1080 x 1920** pra captura ficar mais nítida.
+3. **Recomendado:** em **Manage Devices**, crie um aparelho com resolução **1080 x 1920** e use ele. iPhones são mais estreitos que 9:16 e cortam as laterais da pista.
 4. Aperte **Play**. Os controles de toque (joystick/pulo) são escondidos pelo `CameraLive`.
 
 No LIVE Studio/OBS, capture só a área do jogo em pé e estique pra tela toda.

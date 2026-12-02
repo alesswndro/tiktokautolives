@@ -16,7 +16,7 @@ local CONFIG = {
 	SERVER_URL = "http://localhost:3000",
 	KEY = "COLE_A_CHAVE_DO_PAINEL_AQUI",
 	POLL_SECONDS = 1,
-	MAX_DANCERS = 30,
+	MAX_DANCERS = 25,
 	IDLE_MINUTES = 5, -- sai da pista quem fica esse tempo sem interagir
 	CROWN_DIAMONDS = 10, -- presente a partir disso dá coroa
 	SUPERSTAR_DIAMONDS = 100, -- presente a partir disso vira SUPERSTAR no palco
@@ -111,10 +111,10 @@ end
 -- Iluminação de balada
 local B = CONFIG.BRIGHTNESS
 Lighting.ClockTime = 0
-Lighting.Brightness = 2 * B
+Lighting.Brightness = 1.5 * B
 Lighting.Ambient = Color3.fromRGB(math.min(255, 120 * B), math.min(255, 100 * B), math.min(255, 160 * B))
 Lighting.OutdoorAmbient = Color3.fromRGB(math.min(255, 100 * B), math.min(255, 90 * B), math.min(255, 140 * B))
-Lighting.ExposureCompensation = 0.4 * B
+Lighting.ExposureCompensation = 0
 Lighting.FogEnd = 100000
 for _, e in ipairs(Lighting:GetChildren()) do
 	if e.Name == "PistaFX" then
@@ -123,9 +123,9 @@ for _, e in ipairs(Lighting:GetChildren()) do
 end
 local bloom = Instance.new("BloomEffect")
 bloom.Name = "PistaFX"
-bloom.Intensity = 0.6
-bloom.Size = 30
-bloom.Threshold = 1.2
+bloom.Intensity = 0.25 -- brilho suave; valores altos estouram a imagem com o neon
+bloom.Size = 16
+bloom.Threshold = 2.2
 bloom.Parent = Lighting
 local cc = Instance.new("ColorCorrectionEffect")
 cc.Name = "PistaFX"
@@ -141,6 +141,10 @@ part({
 	Color = Color3.fromRGB(10, 8, 20),
 	Material = Enum.Material.SmoothPlastic,
 })
+local TILE_PALETTE = {}
+for i, c in ipairs(PALETTE) do
+	TILE_PALETTE[i] = c:Lerp(Color3.new(0, 0, 0), 0.4)
+end
 local tiles = {}
 for c = 0, COLS - 1 do
 	for r = 0, ROWS - 1 do
@@ -149,8 +153,8 @@ for c = 0, COLS - 1 do
 			Size = Vector3.new(TILE - 0.3, 0.4, TILE - 0.3),
 			Position = Vector3.new(-COLS * TILE / 2 + TILE / 2 + c * TILE, FLOOR_TOP - 0.2, FLOOR_MIN_Z + TILE / 2 + r * TILE),
 			Material = Enum.Material.Neon,
-			Color = PALETTE[math.random(#PALETTE)],
-			Transparency = 0.35,
+			Color = TILE_PALETTE[math.random(#TILE_PALETTE)],
+			Transparency = 0.2,
 		})
 		table.insert(tiles, t)
 	end
@@ -177,7 +181,7 @@ local front = part({ Name = "LuzFrente", Size = Vector3.new(1, 1, 1), Position =
 front.CFrame = CFrame.lookAt(front.Position, Vector3.new(0, 0, -24)) * CFrame.Angles(math.rad(90), 0, 0)
 local frontLight = Instance.new("SpotLight")
 frontLight.Face = Enum.NormalId.Bottom
-frontLight.Brightness = 2.5 * B
+frontLight.Brightness = 1.8 * B
 frontLight.Range = 60
 frontLight.Angle = 90
 frontLight.Color = Color3.fromRGB(255, 245, 235)
@@ -250,7 +254,7 @@ for i, x in ipairs({ -12, -4, 4, 12 }) do
 	local s = part({ Name = "Holofote", Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 40, -20), Transparency = 1, CanCollide = false })
 	local sl = Instance.new("SpotLight")
 	sl.Face = Enum.NormalId.Bottom
-	sl.Brightness = 6
+	sl.Brightness = 2.5
 	sl.Range = 70
 	sl.Angle = 30
 	sl.Color = PALETTE[i]
@@ -301,7 +305,7 @@ end)
 task.spawn(function()
 	while true do
 		for _ = 1, 12 do
-			tiles[math.random(#tiles)].Color = PALETTE[math.random(#PALETTE)]
+			tiles[math.random(#tiles)].Color = TILE_PALETTE[math.random(#TILE_PALETTE)]
 		end
 		task.wait(0.25)
 	end
@@ -347,7 +351,7 @@ local superstar = nil -- { id, untilT }
 local superstarQueue = {}
 
 local SLOTS = {}
-for x = -13, 13.1, 5.2 do
+for x = -11, 11.1, 5.5 do
 	for z = -42, -18, 6 do -- fileiras da frente ficariam atrás dos comentários do TikTok
 		table.insert(SLOTS, Vector3.new(x, FLOOR_TOP, z))
 	end
@@ -532,7 +536,7 @@ local function createDancer(job)
 
 	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator", humanoid)
 
-	local nameGui = billboard(head, 2.4, 5, 1.1)
+	local nameGui = billboard(head, 2.6, 6, 1.4)
 	local nameLabel = Instance.new("TextLabel")
 	nameLabel.Size = UDim2.fromScale(1, 1)
 	nameLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
