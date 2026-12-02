@@ -30,7 +30,7 @@ Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos
 ## Música da live
 
 Coloque arquivos `.mp3`/`.ogg`/`.m4a`/`.wav` na pasta `musicas/`. Eles tocam em ordem aleatória, em loop, e o nome da música aparece no topo da tela.
-**Qualquer presente troca pra próxima música** (no máximo 1 troca a cada 30s, pra não virar bagunça). Dá pra adicionar músicas com o programa aberto.
+**O chat troca a música por votação:** cada pessoa digita `!pular` (1 voto por música) e, com 5 votos, pula pra próxima. O número de votos se ajusta no painel. Dá pra adicionar músicas com o programa aberto. No modo Roblox, o nome da música e os votos aparecem na placa da pista.
 
 - O som sai pelo overlay. No LIVE Studio/OBS, deixe o áudio da fonte de navegador ativado.
 - A prévia no painel é muda de propósito, pra não tocar duas vezes.
@@ -79,8 +79,7 @@ Variáveis opcionais:
 | `GAME` | jogo inicial: `pista-de-danca` (padrão) ou `guess-flag` |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
 | `MAX_DANCERS` | limite de dançarinos (padrão 40) |
-| `MUSIC_COOLDOWN` | segundos mínimos entre trocas de música por presente (padrão 30) |
-| `MUSIC_GIFT_DIAMONDS` | valor mínimo do presente pra trocar a música (padrão 1) |
+| `MUSIC_SKIP_VOTES` | votos de `!pular` pra trocar a música (padrão 5; também ajustável no painel) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |
 | `PORT` | porta (padrão 3000) |
 

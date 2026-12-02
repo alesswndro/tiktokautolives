@@ -424,8 +424,9 @@ label("🎁 Presente = LUGAR GARANTIDO na pista!", 144, 46, 38, Color3.fromRGB(2
 label(table.concat(giftLine, "  •  "), 190, 42, 32)
 label("🏆 TOP 3 presenteadores da live ficam no PÓDIO!", 234, 44, 34, GOLD)
 local rankLabel = label("Pódio vazio: mande um presente!", 280, 46, 34, Color3.fromRGB(255, 240, 200))
-local countLabel = label("0 dançando", 330, 46, 36, Color3.fromRGB(200, 160, 255))
-local statusLabel = label("Conectando ao programa...", 378, 120, 34, Color3.fromRGB(200, 200, 255))
+local countLabel = label("0 dançando", 326, 40, 32, Color3.fromRGB(200, 160, 255))
+local musicLabel = label("", 366, 42, 32, Color3.fromRGB(47, 232, 255))
+local statusLabel = label("Conectando ao programa...", 412, 90, 32, Color3.fromRGB(200, 200, 255))
 
 -- Animação do cenário
 local t0 = os.clock()
@@ -1152,6 +1153,16 @@ local function handleEvent(ev, replay)
 		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, replay = replay })
 	elseif ev.type == "top" then
 		pendingTop = ev.top or {} -- ranking vale até no replay (é o estado atual)
+	elseif ev.type == "music" then
+		if ev.title then
+			local title = ev.title
+			if utf8.len(title) and utf8.len(title) > 26 then
+				title = title:sub(1, utf8.offset(title, 26) - 1) .. "…"
+			end
+			musicLabel.Text = ("🎵 %s  •  digite !pular (%d/%d)"):format(title, ev.votes or 0, ev.skipVotes or 5)
+		else
+			musicLabel.Text = ""
+		end
 	elseif ev.type == "clear" then
 		table.clear(joinQueue)
 		table.clear(focusQueue)

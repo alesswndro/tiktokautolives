@@ -1,23 +1,24 @@
 // Playlist da live: toca os arquivos da pasta musicas/ em ordem aleatória.
-// Presentes podem pular pra próxima música (com intervalo mínimo pra não virar bagunça).
+// O chat pode trocar a música por votação: cada pessoa digita !pular (1 voto por música);
+// quando chega no número de votos configurado, pula pra próxima.
 import fs from 'node:fs';
 import path from 'node:path';
 import { shuffle } from './util.js';
 
 const AUDIO_EXT = new Set(['.mp3', '.ogg', '.m4a', '.wav', '.webm']);
+const SKIP_CMD = /^\s*!(pular|skip)\s*$/i;
 
 export class MusicPlayer {
-  constructor({ dir, onState, cooldownSeconds = 30, minDiamonds = 1 }) {
+  constructor({ dir, onState, skipVotes = 5 }) {
     this.dir = dir;
     this.onState = onState;
-    this.cooldownMs = cooldownSeconds * 1000;
-    this.minDiamonds = minDiamonds;
+    this.skipVotes = skipVotes; // votos necessários pra pular
+    this.votes = new Set(); // quem já votou na música atual
     this.queue = [];
-    this.current = null; // { id, file, title, requestedBy }
+    this.current = null; // { id, file, url, title }
     this.seq = 0;
     this.volume = 0.6;
     this.paused = false;
-    this.lastGiftChange = 0;
   }
 
   listFiles() {
@@ -34,8 +35,8 @@ export class MusicPlayer {
       volume: this.volume,
       paused: this.paused,
       trackCount: this.listFiles().length,
-      cooldownSeconds: this.cooldownMs / 1000,
-      minDiamonds: this.minDiamonds,
+      votes: this.votes.size,
+      skipVotes: this.skipVotes,
     };
   }
 
@@ -44,7 +45,8 @@ export class MusicPlayer {
   }
 
   // Avança pra próxima (relê a pasta, então dá pra adicionar música com o programa aberto)
-  next(requestedBy = null) {
+  next() {
+    this.votes.clear();
     const files = this.listFiles();
     if (!files.length) {
       this.current = null;
@@ -62,7 +64,6 @@ export class MusicPlayer {
       file,
       url: '/musicas/' + encodeURIComponent(file),
       title: path.basename(file, path.extname(file)),
-      requestedBy,
     };
     this.emit();
   }
@@ -76,15 +77,26 @@ export class MusicPlayer {
     if (this.current && id === this.current.id) this.next();
   }
 
-  // Retorna true se o presente trocou a música
-  handleGift(user, diamonds, count) {
-    if (diamonds * count < this.minDiamonds) return false;
-    if (Date.now() - this.lastGiftChange < this.cooldownMs) return false;
-    if (this.listFiles().length < 2) return false;
-    this.lastGiftChange = Date.now();
-    this.next(user.nickname);
-    this.onState({ type: 'music:changed', user, title: this.current.title });
+  // Chamado pra toda mensagem do chat. Retorna true se era um voto.
+  handleChat(user, comment) {
+    if (!SKIP_CMD.test(comment)) return false;
+    if (!this.current || this.listFiles().length < 2) return true;
+    if (this.votes.has(user.uniqueId)) return true; // 1 voto por pessoa por música
+    this.votes.add(user.uniqueId);
+    if (this.votes.size >= this.skipVotes) {
+      const skipped = this.current.title;
+      this.next();
+      this.onState({ type: 'music:changed', user: { nickname: 'O chat' }, title: this.current.title, skipped });
+    } else {
+      this.emit();
+    }
     return true;
+  }
+
+  setSkipVotes(n) {
+    this.skipVotes = Math.max(1, Math.min(50, Math.round(Number(n) || 5)));
+    if (this.votes.size >= this.skipVotes && this.current) this.next();
+    else this.emit();
   }
 
   setVolume(v) {

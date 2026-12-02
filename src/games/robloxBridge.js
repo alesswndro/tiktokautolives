@@ -24,6 +24,8 @@ export class RobloxBridgeGame {
     this.likeBuffer = new Map(); // agrupa curtidas pra não inundar o Roblox
     this.likeTimer = null;
     this.totals = new Map(); // tiktokId -> { tiktokId, tiktokNick, total, at } moedas enviadas nesta live
+    this.music = { title: null, votes: 0, skipVotes: 5 };
+    this.lastMusicKey = '';
     this.lastTopKey = '';
   }
 
@@ -43,6 +45,15 @@ export class RobloxBridgeGame {
     this.lastTopKey = key;
     this.push({ type: 'top', top });
     this.onState({ type: 'roblox:top', top, newFirst: top[0] && top[0].tiktokId !== prevFirst ? top[0] : null });
+  }
+
+  // Música atual + votos do !pular, pra placa do Roblox
+  setMusic(m) {
+    this.music = { title: m.current?.title ?? null, votes: m.votes ?? 0, skipVotes: m.skipVotes ?? 5 };
+    const key = JSON.stringify(this.music);
+    if (key === this.lastMusicKey) return;
+    this.lastMusicKey = key;
+    this.push({ type: 'music', ...this.music });
   }
 
   resetRanking() {
@@ -85,7 +96,10 @@ export class RobloxBridgeGame {
     if (!wasConnected) this.onState({ type: 'roblox:status', ...this.publicStatus() });
     const events = this.events.filter(e => e.seq > since);
     // Roblox (re)conectando: garante que ele receba o ranking atual mesmo se o evento antigo já saiu do buffer
-    if (since === 0) events.push({ seq: this.seq, type: 'top', top: this.top3() });
+    if (since === 0) {
+      events.push({ seq: this.seq, type: 'top', top: this.top3() });
+      events.push({ seq: this.seq, type: 'music', ...this.music });
+    }
     return { boot: this.boot, last: this.seq, events };
   }
 

@@ -331,7 +331,7 @@ function connect() {
           ? `👑 ${m.user.nickname} ganhou a coroa! (${m.danceName})`
           : `🌹 ${m.user.nickname} mandou ${m.count}x ${m.giftName}: ${m.danceName}!`);
         break;
-      case 'music:changed': toast(`🎵 ${m.user.nickname} trocou a música!`); break;
+      case 'music:changed': toast(`🎵 Votação: ${m.user.nickname} pulou a música!`); break;
       case 'game:stopped':
         for (const id of [...els.keys()]) removeDancer(id);
         setSuperstar(null);

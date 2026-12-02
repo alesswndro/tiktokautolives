@@ -65,7 +65,9 @@ function applyMusic(m) {
   const c = m.current;
   now.classList.toggle('on', !!c);
   now.classList.toggle('paused', m.paused);
-  document.getElementById('nowText').textContent = c ? `${c.title}${c.requestedBy ? ' · pedida por ' + c.requestedBy : ''}` : '';
+  document.getElementById('nowText').textContent = c ? `${c.title} · !pular (${m.votes}/${m.skipVotes})` : '';
+  // no modo Roblox o nome da música aparece na placa da pista (aqui ficaria embaixo do perfil do TikTok)
+  now.style.display = current === 'roblox' ? 'none' : '';
   if (PREVIEW) return;
   musicVolume = m.volume;
   if (!ducking) audio.volume = m.volume;
@@ -82,6 +84,7 @@ function connect() {
     if (m.type === 'status' && m.status.activeGame && m.status.activeGame !== current) {
       current = m.status.activeGame;
       document.getElementById('game').src = `/games/${current}.html`;
+      now.style.display = current === 'roblox' ? 'none' : '';
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
     } else if (m.type === 'roblox:top' && m.newFirst) {

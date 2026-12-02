@@ -44,7 +44,7 @@ function connect() {
     if (m.type === 'roblox:feedback' && m.ok === false) toast(`❌ ${m.tiktokNick || ''}: ${m.robloxName || ''} ${m.reason}`, 'err');
     else if (m.type === 'roblox:top' && m.newFirst) toast(`🥇 ${m.newFirst.tiktokNick} é o novo TOP 1!`, 'gift');
     else if (m.type === 'roblox:gift') toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}!`, 'gift');
-    else if (m.type === 'music:changed') toast(`🎵 ${m.user.nickname} trocou a música!`, 'gift');
+    else if (m.type === 'music:changed') toast(`🎵 Votação: ${m.user.nickname} pulou a música!`, 'gift');
     else if (m.type === 'follow') toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
   };
   ws.onclose = () => setTimeout(connect, 2000);

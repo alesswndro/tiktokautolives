@@ -30,12 +30,16 @@ function broadcast(msg) {
 const leaderboard = new Leaderboard(path.join(__dirname, '..', 'data', 'leaderboard.json'));
 const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [] };
 
+let roblox = null; // criado mais abaixo, junto dos jogos
+
 // ---------- Música ----------
 const music = new MusicPlayer({
   dir: MUSIC_DIR,
-  onState: broadcast,
-  cooldownSeconds: Number(process.env.MUSIC_COOLDOWN) || 30,
-  minDiamonds: Number(process.env.MUSIC_GIFT_DIAMONDS) || 1,
+  skipVotes: Number(process.env.MUSIC_SKIP_VOTES) || 5,
+  onState: evt => {
+    broadcast(evt);
+    if (evt.type === 'music:state') roblox?.setMusic(evt.music); // nome da música + votos na placa do Roblox
+  },
 });
 
 // ---------- Jogos ----------
@@ -68,7 +72,7 @@ function loadRobloxKey() {
   return key;
 }
 const robloxKey = loadRobloxKey();
-const roblox = new RobloxBridgeGame({ onState: broadcast, key: robloxKey });
+roblox = new RobloxBridgeGame({ onState: broadcast, key: robloxKey });
 register(roblox);
 status.robloxKey = robloxKey;
 
@@ -85,6 +89,7 @@ function switchGame(id) {
 // ---------- Eventos da live (reais ou simulados caem aqui) ----------
 function onChat(user, comment) {
   broadcast({ type: 'chat', user, comment });
+  music.handleChat(user, comment); // !pular
   const points = game?.handleChat({ ...user, comment }) || 0;
   if (points > 0) {
     leaderboard.add(user, points);
@@ -94,7 +99,6 @@ function onChat(user, comment) {
 
 function onGift(user, giftName, diamonds, count, giftId = null) {
   broadcast({ type: 'gift', user, giftName, count, diamonds, giftId });
-  music.handleGift(user, diamonds, count);
   if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count, giftId);
   // Jogos sem regra própria de presente: 1 diamante = 1 ponto no ranking
   const bonus = Math.max(1, diamonds * count);
@@ -248,6 +252,7 @@ function handleCommand(cmd) {
     case 'music:ended': return music.ended(cmd.id);
     case 'music:volume': return music.setVolume(cmd.volume);
     case 'music:pause': return music.setPaused(cmd.paused);
+    case 'music:skipvotes': return music.setSkipVotes(cmd.value);
     case 'leaderboard:reset':
       leaderboard.reset();
       roblox.resetRanking();
@@ -340,5 +345,6 @@ server.listen(PORT, () => {
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);
   // modo automático: o jogo escolhido já começa rodando
   music.start();
+  roblox.setMusic(music.publicState());
   if (process.env.AUTOSTART !== '0') switchGame(games[process.env.GAME] ? process.env.GAME : 'pista-de-danca');
 });
