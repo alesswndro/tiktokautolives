@@ -249,6 +249,7 @@ function handleCommand(cmd) {
     case 'music:pause': return music.setPaused(cmd.paused);
     case 'leaderboard:reset':
       leaderboard.reset();
+      roblox.resetRanking();
       return broadcast({ type: 'leaderboard', top: [] });
   }
 }

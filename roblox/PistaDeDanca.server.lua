@@ -40,15 +40,12 @@ local GIFT_DANCES = {
 	{ icon = "🍩", title = "Donut", gifts = { "Donut", "Rosquinha" }, dance = { name = "Dança 2", animationId = "rbxassetid://507776043" } },
 }
 
--- PÓDIO: o maior prêmio. Sobe do chão com a pessoa dançando em cima, a câmera vai até ela
--- enquanto sobe e depois volta pra pista. Se mais gente mandar, entra na fila.
+-- PÓDIO: os 3 maiores presenteadores da live (soma de moedas, quem calcula é o programa).
+-- Ficam lá em cima enquanto estiverem no top 3. Novo TOP 1 ganha câmera, fogo e brilho.
 local PODIUM = {
-	gifts = {}, -- nome(s) ou ID do presente do pódio, ex.: { "Galaxy", 1234 }
-	minDiamonds = 99, -- E/OU qualquer presente a partir desse valor (0 = desliga essa regra)
-	label = "🏆 Presente de 99+ moedas", -- como aparece na placa
-	seconds = 60, -- quanto tempo a pessoa fica lá em cima
-	focusSeconds = 5, -- quanto tempo a câmera fica nela enquanto sobe
-	scale = 2, -- tamanho do avatar no pódio
+	focusSeconds = 5, -- câmera no novo TOP 1 enquanto o pódio sobe
+	scaleFirst = 2, -- tamanho do avatar no 1º lugar
+	scaleOthers = 1.7, -- tamanho no 2º e 3º
 }
 
 -- Usada quando um emote é recusado pelo Roblox (dança padrão 1 do Roblox)
@@ -75,7 +72,6 @@ local FLOOR_TOP = 0.2
 local TILE = 6
 local COLS, ROWS = 5, 8 -- pista de 30 x 48 studs (estreita: a live é vertical 9:16)
 local FLOOR_MIN_Z = -44
-local PODIUM_POS = Vector3.new(0, 0, -48) -- no fundo, atrás da última fileira
 local PALETTE = {
 	Color3.fromRGB(255, 47, 208),
 	Color3.fromRGB(47, 107, 255),
@@ -84,6 +80,9 @@ local PALETTE = {
 	Color3.fromRGB(255, 210, 63),
 }
 local GOLD = Color3.fromRGB(255, 210, 63)
+local RANK_ICON = { "🥇", "🥈", "🥉" }
+local RANK_COLOR = { GOLD, Color3.fromRGB(220, 225, 235), Color3.fromRGB(230, 150, 90) }
+local RANK_BG = { Color3.fromRGB(70, 45, 0), Color3.fromRGB(55, 60, 75), Color3.fromRGB(70, 35, 10) }
 
 local old = workspace:FindFirstChild("PistaDeDanca")
 if old then
@@ -245,74 +244,112 @@ for i, x in ipairs({ -12, -4, 4, 12 }) do
 end
 
 ----------------------------------------------------------------------------------
--- PÓDIO (bolo de 3 andares com lâmpadas, escondido embaixo do chão até alguém ganhar)
+-- PÓDIOS (bolos com lâmpadas, escondidos embaixo do chão até ter alguém no top 3)
 ----------------------------------------------------------------------------------
-local PODIUM_TIERS = { { d = 12, h = 2.4, bulbs = 22 }, { d = 8.5, h = 2.3, bulbs = 16 }, { d = 5.5, h = 2.3, bulbs = 10 } }
-local PODIUM_HEIGHT = 0
-for _, t in ipairs(PODIUM_TIERS) do
-	PODIUM_HEIGHT += t.h
-end
-local PODIUM_DOWN_Y = FLOOR_TOP - PODIUM_HEIGHT - 0.6 -- base quando escondido
-local PODIUM_UP_Y = FLOOR_TOP - 0.3 -- base quando levantado
+local podiums = {}
 
-local podiumModel = Instance.new("Model")
-podiumModel.Name = "Podio"
-podiumModel.Parent = root
-local podiumBulbs = {}
-do
-	local core = part({ Name = "Centro", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false, Parent = podiumModel })
-	core.CFrame = CFrame.new(PODIUM_POS.X, PODIUM_DOWN_Y, PODIUM_POS.Z)
-	podiumModel.PrimaryPart = core
-	local y = PODIUM_DOWN_Y
-	for i, t in ipairs(PODIUM_TIERS) do
+local function buildPodium(rank, pos, tiers, scale)
+	local m = Instance.new("Model")
+	m.Name = "Podio" .. rank
+	m.Parent = root
+	local height = 0
+	for _, t in ipairs(tiers) do
+		height += t.h
+	end
+	local pd = {
+		rank = rank,
+		pos = pos,
+		model = m,
+		height = height,
+		downY = FLOOR_TOP - height - 0.6, -- base quando escondido
+		upY = FLOOR_TOP - 0.3, -- base quando levantado
+		scale = scale,
+		bulbs = {},
+		alpha = Instance.new("NumberValue"), -- 0 = escondido, 1 = levantado
+		rider = nil, -- { model, feetOffset } quem sobe junto
+		occupant = nil, -- tiktokId
+	}
+	local core = part({ Name = "Centro", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false, Parent = m })
+	core.CFrame = CFrame.new(pos.X, pd.downY, pos.Z)
+	m.PrimaryPart = core
+	local y = pd.downY
+	for i, t in ipairs(tiers) do
 		local cy = y + t.h / 2
 		part({
 			Name = "Andar" .. i,
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(t.h, t.d, t.d),
-			CFrame = CFrame.new(PODIUM_POS.X, cy, PODIUM_POS.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			CFrame = CFrame.new(pos.X, cy, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
 			Color = Color3.fromRGB(22, 18, 32),
 			Material = Enum.Material.SmoothPlastic,
-			Parent = podiumModel,
+			Parent = m,
 		})
-		-- anel neon no topo de cada andar
+		-- anel no topo de cada andar, na cor da colocação
 		part({
 			Name = "Anel" .. i,
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(0.15, t.d + 0.3, t.d + 0.3),
-			CFrame = CFrame.new(PODIUM_POS.X, y + t.h, PODIUM_POS.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(160, 60, 255),
+			CFrame = CFrame.new(pos.X, y + t.h, pos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = rank == 1 and Color3.fromRGB(160, 60, 255) or RANK_COLOR[rank],
 			Material = Enum.Material.Neon,
 			CanCollide = false,
-			Parent = podiumModel,
+			Parent = m,
 		})
 		-- lâmpadas em volta (estilo letreiro de teatro)
-		for b = 1, t.bulbs do
-			local a = (b / t.bulbs) * math.pi * 2
-			local bulb = part({
+		local count = math.floor(t.d * 1.8)
+		for b = 1, count do
+			local a = (b / count) * math.pi * 2
+			table.insert(pd.bulbs, part({
 				Name = "Lampada",
 				Shape = Enum.PartType.Ball,
-				Size = Vector3.new(0.5, 0.5, 0.5),
-				Position = Vector3.new(PODIUM_POS.X + math.cos(a) * t.d / 2, cy, PODIUM_POS.Z + math.sin(a) * t.d / 2),
+				Size = Vector3.new(0.45, 0.45, 0.45),
+				Position = Vector3.new(pos.X + math.cos(a) * t.d / 2, cy, pos.Z + math.sin(a) * t.d / 2),
 				Color = GOLD,
 				Material = Enum.Material.Neon,
 				CanCollide = false,
-				Parent = podiumModel,
-			})
-			table.insert(podiumBulbs, bulb)
+				Parent = m,
+			}))
 		end
 		y += t.h
 	end
+	-- placa com a medalha na frente do primeiro andar
+	local badge = Instance.new("BillboardGui")
+	badge.Size = UDim2.new(2.6, 0, 2.6, 0)
+	badge.StudsOffsetWorldSpace = Vector3.new(0, tiers[1].h / 2, tiers[1].d / 2 + 0.6)
+	badge.Adornee = core
+	badge.LightInfluence = 0
+	badge.Parent = core
+	local medal = Instance.new("TextLabel")
+	medal.Size = UDim2.fromScale(1, 1)
+	medal.BackgroundTransparency = 1
+	medal.TextScaled = true
+	medal.Text = RANK_ICON[rank]
+	medal.Parent = badge
+
+	pd.topY = function(a)
+		return pd.downY + (pd.upY - pd.downY) * a + pd.height
+	end
+	pd.alpha.Changed:Connect(function(a)
+		m:PivotTo(CFrame.new(pos.X, pd.downY + (pd.upY - pd.downY) * a, pos.Z))
+		local r = pd.rider
+		if r and r.model.Parent then
+			local p = r.model:GetPivot()
+			r.model:PivotTo(p + Vector3.new(0, pd.topY(a) + r.feetOffset - p.Position.Y, 0))
+		end
+	end)
+	podiums[rank] = pd
+	return pd
 end
 
-local function setPodiumHeight(alpha)
-	local y = PODIUM_DOWN_Y + (PODIUM_UP_Y - PODIUM_DOWN_Y) * alpha
-	podiumModel:PivotTo(CFrame.new(PODIUM_POS.X, y, PODIUM_POS.Z))
-end
+-- 1º no centro e mais alto, 2º à esquerda, 3º à direita (como pódio de verdade)
+buildPodium(1, Vector3.new(0, 0, -50), { { d = 11, h = 2.4 }, { d = 8, h = 2.3 }, { d = 5.2, h = 2.3 } }, PODIUM.scaleFirst)
+buildPodium(2, Vector3.new(-10.5, 0, -49), { { d = 8, h = 2.2 }, { d = 5.5, h = 2.1 } }, PODIUM.scaleOthers)
+buildPodium(3, Vector3.new(10.5, 0, -49), { { d = 8, h = 1.6 }, { d = 5.5, h = 1.5 } }, PODIUM.scaleOthers)
 
--- Efeitos do pódio: holofote dourado, jatos de fogo e chuva de brilho
-local podiumLightPart = part({ Name = "HolofotePodio", Size = Vector3.new(1, 1, 1), Position = PODIUM_POS + Vector3.new(0, 34, 10), Transparency = 1, CanCollide = false })
-podiumLightPart.CFrame = CFrame.lookAt(podiumLightPart.Position, PODIUM_POS + Vector3.new(0, 8, 0)) * CFrame.Angles(math.rad(90), 0, 0)
+-- Efeitos do 1º lugar: holofote dourado, jatos de fogo e chuva de brilho
+local firstPos = podiums[1].pos
+local podiumLightPart = part({ Name = "HolofotePodio", Size = Vector3.new(1, 1, 1), Position = firstPos + Vector3.new(0, 34, 10), Transparency = 1, CanCollide = false })
+podiumLightPart.CFrame = CFrame.lookAt(podiumLightPart.Position, firstPos + Vector3.new(0, 8, 0)) * CFrame.Angles(math.rad(90), 0, 0)
 local podiumLight = Instance.new("SpotLight")
 podiumLight.Face = Enum.NormalId.Bottom
 podiumLight.Brightness = 0
@@ -322,8 +359,8 @@ podiumLight.Color = Color3.fromRGB(255, 235, 180)
 podiumLight.Parent = podiumLightPart
 
 local flames = {}
-for _, x in ipairs({ -9, 9 }) do
-	local f = part({ Name = "JatoFogo", Size = Vector3.new(1, 1, 1), Position = PODIUM_POS + Vector3.new(x, FLOOR_TOP + 0.5, 0), Transparency = 1, CanCollide = false })
+for _, x in ipairs({ -15.5, 15.5 }) do
+	local f = part({ Name = "JatoFogo", Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, FLOOR_TOP + 0.5, firstPos.Z), Transparency = 1, CanCollide = false })
 	local fire = Instance.new("Fire")
 	fire.Size = 12
 	fire.Heat = 25
@@ -334,7 +371,7 @@ for _, x in ipairs({ -9, 9 }) do
 	table.insert(flames, fire)
 end
 
-local sparklePart = part({ Name = "ChuvaBrilho", Size = Vector3.new(24, 1, 16), Position = PODIUM_POS + Vector3.new(0, 34, 8), Transparency = 1, CanCollide = false })
+local sparklePart = part({ Name = "ChuvaBrilho", Size = Vector3.new(24, 1, 16), Position = firstPos + Vector3.new(0, 34, 8), Transparency = 1, CanCollide = false })
 local sparkle = Instance.new("ParticleEmitter")
 sparkle.EmissionDirection = Enum.NormalId.Bottom
 sparkle.Rate = 60
@@ -354,7 +391,7 @@ focus.Value = nil
 focus.Parent = ReplicatedStorage
 
 ----------------------------------------------------------------------------------
--- PLACA NO FUNDO: título, regras e status
+-- PLACA NO FUNDO: título, regras, placar do pódio e status
 ----------------------------------------------------------------------------------
 local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 14, 0.5), Position = Vector3.new(0, 27, -58.6), Color = Color3.fromRGB(12, 8, 28) })
 local gui = Instance.new("SurfaceGui")
@@ -381,13 +418,14 @@ local giftLine = {}
 for _, g in ipairs(GIFT_DANCES) do
 	table.insert(giftLine, ("%s %s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), g.dance.name))
 end
-label("PISTA DE DANÇA", 0, 100, 92, GOLD)
-label("Digite  !rbx SEUNICK  no chat", 95, 56, 48, Color3.fromRGB(47, 232, 255))
-label("🎁 Presente = LUGAR GARANTIDO na pista!", 152, 50, 40, Color3.fromRGB(255, 95, 162))
-label(table.concat(giftLine, "  •  "), 200, 46, 34)
-label(PODIUM.label .. " = PÓDIO por " .. math.floor(PODIUM.seconds) .. "s", 246, 46, 34, GOLD)
-local countLabel = label("0 dançando", 300, 50, 42, Color3.fromRGB(200, 160, 255))
-local statusLabel = label("Conectando ao programa...", 355, 140, 38, Color3.fromRGB(200, 200, 255))
+label("PISTA DE DANÇA", 0, 95, 88, GOLD)
+label("Digite  !rbx SEUNICK  no chat", 90, 52, 46, Color3.fromRGB(47, 232, 255))
+label("🎁 Presente = LUGAR GARANTIDO na pista!", 144, 46, 38, Color3.fromRGB(255, 95, 162))
+label(table.concat(giftLine, "  •  "), 190, 42, 32)
+label("🏆 TOP 3 presenteadores da live ficam no PÓDIO!", 234, 44, 34, GOLD)
+local rankLabel = label("Pódio vazio: mande um presente!", 280, 46, 34, Color3.fromRGB(255, 240, 200))
+local countLabel = label("0 dançando", 330, 46, 36, Color3.fromRGB(200, 160, 255))
+local statusLabel = label("Conectando ao programa...", 378, 120, 34, Color3.fromRGB(200, 200, 255))
 
 -- Animação do cenário
 local t0 = os.clock()
@@ -406,6 +444,21 @@ task.spawn(function()
 			tiles[math.random(#tiles)].Color = TILE_PALETTE[math.random(#TILE_PALETTE)]
 		end
 		task.wait(0.25)
+	end
+end)
+-- lâmpadas dos pódios ocupados piscam
+task.spawn(function()
+	local on = false
+	while true do
+		on = not on
+		for _, pd in ipairs(podiums) do
+			if pd.occupant then
+				for i, b in ipairs(pd.bulbs) do
+					b.Color = ((i % 2 == 0) == on) and GOLD or Color3.fromRGB(90, 60, 10)
+				end
+			end
+		end
+		task.wait(0.3)
 	end
 end)
 
@@ -460,22 +513,13 @@ local function danceForGift(ev)
 	return GIFT_DANCES[1] and GIFT_DANCES[1].dance or freeDance
 end
 
-local function isPodiumGift(ev)
-	if giftMatches(PODIUM.gifts, ev) then
-		return true
-	end
-	local total = (ev.diamonds or 1) * (ev.count or 1)
-	return PODIUM.minDiamonds > 0 and total >= PODIUM.minDiamonds
-end
-
 ----------------------------------------------------------------------------------
 -- DANÇARINOS
 ----------------------------------------------------------------------------------
 local dancers = {} -- tiktokId -> dados
 local dancerCount = 0
 local userIdCache = {}
-local podium = nil -- { id, untilT, busy } quem está no pódio agora
-local podiumQueue = {}
+local rankOf = {} -- tiktokId -> 1/2/3 (top 3 de presentes, vindo do programa)
 
 local SLOTS = {}
 for x = -11, 11.1, 5.5 do
@@ -613,8 +657,9 @@ function playDance(d, dance)
 	d.track = track
 end
 
+-- quem está no top 3 não sai da pista
 local function isProtected(id)
-	return (podium and podium.id == id) or table.find(podiumQueue, id) ~= nil
+	return rankOf[id] ~= nil
 end
 
 local function removeDancer(id)
@@ -652,10 +697,11 @@ local function findEvictable(forVip)
 end
 
 local function styleName(d)
-	if podium and podium.id == d.id then
-		d.nameLabel.Text = "🏆 " .. d.displayName
-		d.nameLabel.TextColor3 = GOLD
-		d.nameLabel.BackgroundColor3 = Color3.fromRGB(60, 30, 0)
+	local r = d.onPodium
+	if r then
+		d.nameLabel.Text = RANK_ICON[r] .. " " .. d.displayName
+		d.nameLabel.TextColor3 = RANK_COLOR[r]
+		d.nameLabel.BackgroundColor3 = RANK_BG[r]
 	elseif d.vip then
 		d.nameLabel.Text = "🌹 " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
@@ -668,11 +714,12 @@ local function styleName(d)
 end
 
 ----------------------------------------------------------------------------------
--- FOCO DA CÂMERA (quem entra ganha 2-3s de destaque; pódio tem prioridade)
+-- FOCO DA CÂMERA (quem entra ganha 2-3s de destaque; novo TOP 1 tem prioridade)
 ----------------------------------------------------------------------------------
-local focusQueue = {} -- { id, kind, label }
+local focusQueue = {} -- { id, isGift, label }
 local focusUntil = 0 -- até quando o foco atual vale (os.clock)
 local lastGiftFocus = {} -- id -> os.clock
+local showingFirst = false -- novo TOP 1 subindo: segura a fila
 
 local function setFocus(d, kind, label, seconds)
 	focus.Value = d.model
@@ -716,6 +763,9 @@ local function createDancer(job)
 		if not job.robloxName or existing.robloxName == job.robloxName then
 			existing.lastActive = os.clock()
 			return existing
+		end
+		if existing.onPodium then
+			return existing -- está no pódio: troca de avatar fica pra quando descer
 		end
 		removeDancer(job.tiktokId) -- trocou de nick: recria com o avatar novo
 	end
@@ -810,6 +860,7 @@ local function createDancer(job)
 		yaw = yaw,
 		lastActive = os.clock(),
 		vip = job.vip == true,
+		onPodium = nil, -- 1/2/3 quando estiver em cima de um pódio
 	}
 	dancers[job.tiktokId] = d
 	dancerCount += 1
@@ -847,131 +898,194 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------------------------
--- PÓDIO: subir, ficar, descer
+-- PÓDIO DO TOP 3: troca quem está em cima quando o ranking muda
 ----------------------------------------------------------------------------------
-local podiumAlpha = Instance.new("NumberValue") -- 0 = escondido, 1 = levantado
-local podiumRider = nil -- { model, feetOffset } quem sobe junto
-podiumAlpha.Changed:Connect(function(a)
-	setPodiumHeight(a)
-	if podiumRider and podiumRider.model.Parent then
-		local topY = PODIUM_DOWN_Y + (PODIUM_UP_Y - PODIUM_DOWN_Y) * a + PODIUM_HEIGHT
-		local p = podiumRider.model:GetPivot()
-		podiumRider.model:PivotTo(p + Vector3.new(0, topY + podiumRider.feetOffset - p.Position.Y, 0))
-	end
-end)
-setPodiumHeight(0)
-
-local function tweenPodium(target, seconds, style)
-	local tw = TweenService:Create(podiumAlpha, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = target })
+local function tweenAlpha(pd, target, seconds, style)
+	local tw = TweenService:Create(pd.alpha, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = target })
 	tw:Play()
 	tw.Completed:Wait()
 end
 
-local blinking = false
-task.spawn(function()
-	local on = false
-	while true do
-		if blinking then
-			on = not on
-			for i, b in ipairs(podiumBulbs) do
-				b.Color = ((i % 2 == 0) == on) and GOLD or Color3.fromRGB(90, 60, 10)
-			end
-		end
-		task.wait(0.3)
+local function inParallel(fns)
+	local pending = #fns
+	for _, fn in ipairs(fns) do
+		task.spawn(function()
+			fn()
+			pending -= 1
+		end)
 	end
-end)
-
-local startNextPodium
-
-local function startPodium(d)
-	podium = { id = d.id, untilT = math.huge, busy = true }
-	d.lastActive = os.clock()
-	styleName(d)
-	setStatus(("🏆 %s SUBIU NO PÓDIO! 🏆"):format(d.displayName))
-
-	-- avatar maior, em cima do pódio ainda escondido (sobe junto)
-	d.model:ScaleTo(PODIUM.scale)
-	local topY = PODIUM_DOWN_Y + PODIUM_HEIGHT
-	placeOnGround(d.model, PODIUM_POS, topY, math.pi)
-	podiumRider = { model = d.model, feetOffset = d.model:GetPivot().Position.Y - topY }
-
-	-- câmera vai até a pessoa enquanto sobe (passa na frente da fila de quem entrou)
-	setFocus(d, "podium", "🏆 SUBIU NO PÓDIO! 🏆", PODIUM.focusSeconds)
-
-	blinking = true
-	podiumLight.Brightness = 6
-	sparkle.Enabled = true
-	for _, f in ipairs(flames) do
-		f.Enabled = true
+	while pending > 0 do
+		task.wait()
 	end
-	tweenPodium(1, 4, Enum.EasingStyle.Back)
-	task.delay(2, function()
-		for _, f in ipairs(flames) do
-			f.Enabled = false
-		end
-	end)
-	podium.untilT = os.clock() + PODIUM.seconds
-	podium.busy = false
 end
 
-local function endPodium()
-	local current = podium
-	if not current or current.busy then
+-- tira quem estava em cima; volta pro lugar dele na pista se saiu do top 3
+local function dismount(pd)
+	local d = pd.occupant and dancers[pd.occupant]
+	pd.rider = nil
+	pd.occupant = nil
+	if d and d.onPodium == pd.rank then
+		d.onPodium = nil
+		if not rankOf[d.id] then
+			d.model:ScaleTo(CONFIG.DANCER_SCALE)
+			placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
+			styleName(d)
+		end
+	end
+end
+
+local function mount(pd, d)
+	d.onPodium = pd.rank
+	d.model:ScaleTo(pd.scale)
+	local topY = pd.topY(pd.alpha.Value)
+	placeOnGround(d.model, pd.pos, topY, math.pi)
+	pd.rider = { model = d.model, feetOffset = d.model:GetPivot().Position.Y - topY }
+	pd.occupant = d.id
+	styleName(d)
+end
+
+local function refreshRankLabel(top)
+	local parts = {}
+	for r = 1, 3 do
+		local e = top[r]
+		if e then
+			local d = dancers[e.tiktokId]
+			table.insert(parts, ("%s %s %d"):format(RANK_ICON[r], d and d.displayName or "...", e.total))
+		end
+	end
+	rankLabel.Text = #parts > 0 and table.concat(parts, "  •  ") or "Pódio vazio: mande um presente!"
+end
+
+local function applyTop(top)
+	local newIds = {}
+	for r = 1, 3 do
+		newIds[r] = top[r] and top[r].tiktokId or nil
+	end
+	local oldFirst = podiums[1].occupant
+	table.clear(rankOf)
+	for r = 1, 3 do
+		if newIds[r] then
+			rankOf[newIds[r]] = r
+		end
+	end
+	refreshRankLabel(top)
+
+	local changed = {}
+	for r = 1, 3 do
+		if podiums[r].occupant ~= newIds[r] then
+			table.insert(changed, r)
+		end
+	end
+	if #changed == 0 then
 		return
 	end
-	current.busy = true
-	local d = dancers[current.id]
-	podiumRider = nil
-	if d then
-		d.model:ScaleTo(CONFIG.DANCER_SCALE)
-		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
-	end
-	sparkle.Enabled = false
-	podiumLight.Brightness = 0
-	tweenPodium(0, 2.5)
-	blinking = false
-	for _, b in ipairs(podiumBulbs) do
-		b.Color = GOLD
-	end
-	podium = nil
-	if d then
-		styleName(d)
-	end
-	startNextPodium()
-end
 
-function startNextPodium()
-	while #podiumQueue > 0 and not podium do
-		local nextD = dancers[table.remove(podiumQueue, 1)]
-		if nextD then
-			startPodium(nextD)
+	-- 1) desce os pódios que vão trocar de dono (quem está em cima desce junto)
+	local lower = {}
+	for _, r in ipairs(changed) do
+		local pd = podiums[r]
+		if pd.alpha.Value > 0 then
+			table.insert(lower, function()
+				tweenAlpha(pd, 0, 1.2, Enum.EasingStyle.Quad)
+			end)
 		end
 	end
-end
+	inParallel(lower)
+	for _, r in ipairs(changed) do
+		dismount(podiums[r])
+	end
 
-local function queuePodium(d)
-	if podium and podium.id == d.id then
-		podium.untilT += PODIUM.seconds -- mandou de novo: fica mais tempo
-	elseif not table.find(podiumQueue, d.id) then
-		table.insert(podiumQueue, d.id)
-		if podium then
-			setStatus(("🏆 %s está na fila do pódio (%dº)"):format(d.displayName, #podiumQueue))
+	-- 2) coloca os novos (quem mandou presente sem nick pode ainda estar sendo criado)
+	for _, r in ipairs(changed) do
+		local id = newIds[r]
+		if id then
+			local waited = 0
+			while not dancers[id] and waited < 6 do
+				waited += task.wait(0.2)
+			end
+			local d = dancers[id]
+			if d and rankOf[id] == r then
+				mount(podiums[r], d)
+			end
 		end
 	end
-	if not podium then
-		task.spawn(startNextPodium)
+	refreshRankLabel(top) -- agora com os nomes de quem acabou de entrar
+
+	-- 3) novo TOP 1: câmera, fogo e brilho
+	local first = podiums[1].occupant
+	local isNewFirst = first and first ~= oldFirst
+	if isNewFirst then
+		local d = dancers[first]
+		for i = #focusQueue, 1, -1 do
+			if focusQueue[i].id == first then
+				table.remove(focusQueue, i)
+			end
+		end
+		showingFirst = true
+		setFocus(d, "podium", "🥇 NOVO TOP 1! 🥇", PODIUM.focusSeconds)
+		setStatus(("🥇 %s é o NOVO TOP 1!"):format(d.displayName))
+		podiumLight.Brightness = 6
+		sparkle.Enabled = true
+		for _, f in ipairs(flames) do
+			f.Enabled = true
+		end
+		task.delay(2.5, function()
+			for _, f in ipairs(flames) do
+				f.Enabled = false
+			end
+		end)
+		task.delay(12, function()
+			sparkle.Enabled = false
+		end)
 	end
+	if not podiums[1].occupant then
+		podiumLight.Brightness = 0
+	end
+
+	-- 4) sobe os pódios ocupados
+	local raise = {}
+	for _, r in ipairs(changed) do
+		local pd = podiums[r]
+		if pd.occupant then
+			table.insert(raise, function()
+				if r == 1 and isNewFirst then
+					tweenAlpha(pd, 1, 4, Enum.EasingStyle.Back)
+				else
+					tweenAlpha(pd, 1, 2, Enum.EasingStyle.Back)
+				end
+			end)
+		end
+	end
+	inParallel(raise)
+	showingFirst = false
 end
+
+-- Só o ranking mais recente importa: se mudar várias vezes enquanto anima, aplica o último
+local pendingTop = nil
+task.spawn(function()
+	while true do
+		if pendingTop then
+			local top = pendingTop
+			pendingTop = nil
+			local ok, err = pcall(applyTop, top)
+			if not ok then
+				warn("[PistaDeDanca] Erro ao atualizar o pódio:", err)
+				showingFirst = false
+			end
+		end
+		task.wait(0.1)
+	end
+end)
 
 -- Fila de foco: vai de pessoa em pessoa e, quando acaba, a câmera volta pra pista toda
 task.spawn(function()
 	while true do
 		task.wait(0.1)
-		if os.clock() >= focusUntil and not (podium and podium.busy) then
+		if os.clock() >= focusUntil and not showingFirst then
 			local nextF = table.remove(focusQueue, 1)
 			if nextF then
 				local d = dancers[nextF.id]
-				if d and d.model.Parent and not (podium and podium.id == d.id) then
+				if d and d.model.Parent then
 					setFocus(d, "join", nextF.label, CONFIG.JOIN_FOCUS_SECONDS)
 				end
 			end
@@ -1011,25 +1125,18 @@ local function applyGift(d, ev)
 	local dance = danceForGift(ev)
 	playDance(d, dance)
 	styleName(d)
-	if isPodiumGift(ev) then
-		queuePodium(d)
-	elseif not podium or podium.id ~= d.id then
-		setStatus(("🎁 %s: %s!"):format(d.displayName, dance.name))
-		requestFocus(d, true)
-	end
+	setStatus(("🎁 %s: %s!"):format(d.displayName, dance.name))
+	requestFocus(d, true)
 end
 
--- Pódio que acabou e quem ficou parado
+-- Quem ficou parado sai (top 3 nunca sai)
 task.spawn(function()
 	while true do
 		task.wait(1)
 		local now = os.clock()
-		if podium and not podium.busy and podium.untilT < now then
-			task.spawn(endPodium)
-		end
 		for id, d in pairs(dancers) do
 			local limit = (d.vip and CONFIG.GIFTER_IDLE_MINUTES or CONFIG.FREE_IDLE_MINUTES) * 60
-			if not isProtected(id) and now - d.lastActive > limit then
+			if not isProtected(id) and not d.onPodium and now - d.lastActive > limit then
 				removeDancer(id)
 			end
 		end
@@ -1043,18 +1150,15 @@ local function handleEvent(ev, replay)
 	local d = dancers[ev.tiktokId]
 	if ev.type == "join" then
 		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, replay = replay })
+	elseif ev.type == "top" then
+		pendingTop = ev.top or {} -- ranking vale até no replay (é o estado atual)
 	elseif ev.type == "clear" then
 		table.clear(joinQueue)
 		table.clear(focusQueue)
-		table.clear(podiumQueue)
-		if podium then
-			podium.busy = false
-			podium.untilT = 0
-			endPodium()
-		end
 		for id in pairs(dancers) do
 			removeDancer(id)
 		end
+		pendingTop = {}
 	elseif replay then
 		return -- ao reconectar, só recria quem estava na pista (não repete presentes antigos)
 	elseif ev.type == "active" and d then

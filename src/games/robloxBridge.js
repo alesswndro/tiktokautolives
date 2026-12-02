@@ -23,10 +23,37 @@ export class RobloxBridgeGame {
     this.registered = new Map(); // tiktokId -> robloxName
     this.likeBuffer = new Map(); // agrupa curtidas pra não inundar o Roblox
     this.likeTimer = null;
+    this.totals = new Map(); // tiktokId -> { tiktokId, tiktokNick, total, at } moedas enviadas nesta live
+    this.lastTopKey = '';
+  }
+
+  // ---------- Ranking de presenteadores (top 3 vai pro pódio) ----------
+  top3() {
+    return [...this.totals.values()]
+      .sort((a, b) => b.total - a.total || a.at - b.at) // empate: fica na frente quem chegou primeiro
+      .slice(0, 3)
+      .map(({ tiktokId, tiktokNick, total }) => ({ tiktokId, tiktokNick, total }));
+  }
+
+  pushTop(force = false) {
+    const top = this.top3();
+    const key = JSON.stringify(top);
+    if (!force && key === this.lastTopKey) return;
+    const prevFirst = this.lastTopKey ? JSON.parse(this.lastTopKey)[0]?.tiktokId : null;
+    this.lastTopKey = key;
+    this.push({ type: 'top', top });
+    this.onState({ type: 'roblox:top', top, newFirst: top[0] && top[0].tiktokId !== prevFirst ? top[0] : null });
+  }
+
+  resetRanking() {
+    this.totals.clear();
+    this.lastTopKey = '';
+    this.pushTop(true);
   }
 
   start() {
     this.running = true;
+    this.resetRanking(); // cada live começa com ranking zerado
     this.likeTimer = setInterval(() => this.flushLikes(), 1500);
   }
 
@@ -39,7 +66,7 @@ export class RobloxBridgeGame {
   }
 
   snapshot() {
-    return [{ type: 'roblox:status', ...this.publicStatus() }];
+    return [{ type: 'roblox:status', ...this.publicStatus() }, { type: 'roblox:top', top: this.top3(), newFirst: null }];
   }
 
   publicStatus() {
@@ -56,7 +83,10 @@ export class RobloxBridgeGame {
     const wasConnected = this.publicStatus().connected;
     this.lastPoll = Date.now();
     if (!wasConnected) this.onState({ type: 'roblox:status', ...this.publicStatus() });
-    return { boot: this.boot, last: this.seq, events: this.events.filter(e => e.seq > since) };
+    const events = this.events.filter(e => e.seq > since);
+    // Roblox (re)conectando: garante que ele receba o ranking atual mesmo se o evento antigo já saiu do buffer
+    if (since === 0) events.push({ seq: this.seq, type: 'top', top: this.top3() });
+    return { boot: this.boot, last: this.seq, events };
   }
 
   // Resposta do Roblox (ex.: nick não existe)
@@ -96,6 +126,12 @@ export class RobloxBridgeGame {
     if (!this.running) return;
     // quem manda presente sem ter registrado nick entra com avatar padrão
     this.push({ type: 'gift', tiktokId: user.uniqueId, tiktokNick: user.nickname, giftName, giftId, diamonds, count });
+    const cur = this.totals.get(user.uniqueId) ?? { tiktokId: user.uniqueId, tiktokNick: user.nickname, total: 0 };
+    cur.total += Math.max(1, diamonds * count);
+    cur.tiktokNick = user.nickname || cur.tiktokNick;
+    cur.at = Date.now();
+    this.totals.set(user.uniqueId, cur);
+    this.pushTop();
     this.onState({ type: 'roblox:gift', user, giftName, count, total: diamonds * count });
   }
 

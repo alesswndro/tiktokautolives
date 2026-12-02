@@ -57,14 +57,15 @@ Quem entra (ou manda presente) ganha **2,5 segundos de câmera**, com o nome na 
 - O pódio passa na frente de tudo.
 - Pra desligar: `JOIN_FOCUS = false`. Dá pra testar uma live com e outra sem e comparar comentários e tempo assistido no LIVE Analytics.
 
-## Pódio
+## Pódio do TOP 3
 
-O maior prêmio. Configurado em `PODIUM` no começo do script:
+Os **3 maiores presenteadores da live** (soma de moedas de todos os presentes, calculada pelo programa) ficam em pódios no fundo da pista: 🥇 no centro e mais alto, 🥈 à esquerda, 🥉 à direita.
 
-- `gifts`: nome ou ID do presente do pódio. `minDiamonds`: ou qualquer presente a partir desse valor.
-- O pódio (bolo de 3 andares com lâmpadas) sobe do chão no fundo da pista, com jatos de fogo e chuva de brilho.
-- A **câmera vai até a pessoa por 5 segundos** enquanto sobe (`focusSeconds`) e volta pra pista toda.
-- A pessoa fica lá em cima por `seconds` (60). Se outra pessoa mandar, entra na fila; se a mesma mandar de novo, ganha mais tempo.
+- A pessoa fica lá **enquanto estiver no top 3**. Quem passar toma o lugar: o pódio desce e sobe com a pessoa nova.
+- **Novo TOP 1** ganha o show: câmera girando na pessoa por 5s (`PODIUM.focusSeconds`), fogo, chuva de brilho e holofote.
+- A placa mostra o placar ao vivo (`🥇 fulano 350 • 🥈 ...`), e o painel também.
+- O ranking começa zerado quando você escolhe o jogo no painel, e o botão **Zerar ranking** zera de novo.
+- Quem está no top 3 nunca sai da pista por inatividade.
 
 ## Problemas comuns
 

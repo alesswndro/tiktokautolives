@@ -37,11 +37,12 @@
     <button onclick="send({action:'game:start'})">▶ Iniciar</button>
     <button onclick="send({action:'game:stop'})">⏸ Pausar</button>
     <button onclick="send({action:'game:skip'})">⏭ Pular rodada (bandeira)</button>
-    <button onclick="confirm('Zerar ranking?') && send({action:'leaderboard:reset'})">Zerar ranking</button>
+    <button onclick="confirm('Zerar ranking? (bandeira e pódio do Roblox)') && send({action:'leaderboard:reset'})">Zerar ranking</button>
   </section>
   <section id="robloxBox" style="display:none">
     <h2>Roblox</h2>
     <div id="robloxStatus" style="margin-bottom:8px"></div>
+    <div id="robloxTop" style="margin-bottom:8px;line-height:1.6"></div>
     <div style="font-size:14px;color:#aab;line-height:1.6">
       No script <code>PistaDeDanca</code> do Roblox, preencha:<br>
       SERVER_URL = <code id="rbxUrl"></code><br>
@@ -111,6 +112,13 @@ function connect() {
       $('robloxStatus').innerHTML = m.connected
         ? `<b style="color:#2ec27e">● Roblox conectado</b> · ${m.dancers} na pista`
         : '<b style="color:#ff6b6b">● Roblox não conectado</b> (dê Play no Studio)';
+    }
+    if (m.type === 'roblox:top') {
+      const medals = ['🥇', '🥈', '🥉'];
+      $('robloxTop').innerHTML = m.top.length
+        ? '<b>Pódio (moedas nesta live):</b><br>' + m.top.map((u, i) => `${medals[i]} ${esc(u.tiktokNick)} · ${u.total}`).join('<br>')
+        : '<span style="color:#889">Pódio vazio: ninguém mandou presente ainda</span>';
+      if (m.newFirst) log(`<span class="gift">🥇 ${esc(m.newFirst.tiktokNick)} é o novo TOP 1 (${m.newFirst.total} moedas)</span>`);
     }
     if (m.type === 'roblox:join') log(`<span class="ok">🧱 ${esc(m.tiktokNick)} entrou como ${esc(m.robloxName)}</span>`);
     if (m.type === 'roblox:feedback' && m.ok === false) log(`<span style="color:#ff6b6b">✖ ${esc(m.robloxName || '')}: ${esc(m.reason)}</span>`);
