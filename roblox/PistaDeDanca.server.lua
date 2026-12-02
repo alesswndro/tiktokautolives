@@ -27,7 +27,11 @@ local CONFIG = {
 	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
 }
 
--- Danças grátis (chat digita 1, 2 ou 3). Estas são as danças padrão do Roblox.
+-- Danças grátis: o chat digita o número da posição na lista (1, 2, 3... até 9).
+-- Cada linha pode ser de dois jeitos:
+--   { name = "Nome", emoteId = NUMERO },                   -- emote do Marketplace (número da URL do catálogo)
+--   { name = "Nome", animationId = "rbxassetid://NUMERO" }, -- animação (ex.: as padrão do Roblox abaixo)
+-- Pra trocar a dança 1, por exemplo, troque a primeira linha. A ordem é o número que o chat digita.
 local FREE_DANCES = {
 	{ name = "Dança 1", animationId = "rbxassetid://507771019" },
 	{ name = "Dança 2", animationId = "rbxassetid://507776043" },
@@ -42,6 +46,9 @@ local FREE_DANCES = {
 local SPECIAL_DANCES = {
 	{ name = "Passinho do Jamal", emoteId = 72000852005319 },
 }
+
+-- Usada quando um emote é recusado pelo Roblox (dança padrão 1 do Roblox)
+local BACKUP_DANCE_ID = "rbxassetid://507771019"
 
 ----------------------------------------------------------------------------------
 local Players = game:GetService("Players")
@@ -287,7 +294,11 @@ local function label(text, y, h, size, color)
 end
 label("PISTA DE DANÇA", 0, 110, 100, Color3.fromRGB(255, 210, 63))
 label("Digite  !rbx SEUNICK  no chat", 105, 60, 50, Color3.fromRGB(47, 232, 255))
-label("1 / 2 / 3 = trocar dança  •  🌹 = dança especial", 170, 50, 38)
+local danceNumbers = {}
+for i = 1, math.min(#FREE_DANCES, 9) do
+	table.insert(danceNumbers, tostring(i))
+end
+label(table.concat(danceNumbers, " / ") .. " = trocar dança  •  🌹 = dança especial", 170, 50, 38)
 label(("👑 %d+ moedas = coroa  •  ⭐ %d+ = SUPERSTAR"):format(CONFIG.CROWN_DIAMONDS, CONFIG.SUPERSTAR_DIAMONDS), 222, 50, 38)
 local countLabel = label("0 dançando", 285, 55, 46, Color3.fromRGB(255, 95, 162))
 local statusLabel = label("Conectando ao programa...", 345, 140, 40, Color3.fromRGB(200, 200, 255))
@@ -344,7 +355,7 @@ end
 local specialsAreFallback = #specials == 0
 if specialsAreFallback then
 	for _, d in ipairs(FREE_DANCES) do
-		table.insert(specials, { name = d.name .. " turbo", animationId = d.animationId, speed = 1.6 })
+		table.insert(specials, { name = d.name .. " turbo", animationId = d.animationId, emoteId = d.emoteId, speed = 1.6 })
 	end
 	log("Nenhum emote especial configurado: usando as danças grátis aceleradas.")
 end
@@ -473,7 +484,7 @@ function playDance(d, dance)
 	if dance.emoteId and not dance.animationId then
 		if dance.broken or not playEmote(d, dance) then
 			dance.broken = true -- não tenta de novo a cada presente
-			return playDance(d, { name = dance.name, animationId = FREE_DANCES[1].animationId, speed = 1.6 })
+			return playDance(d, { name = dance.name, animationId = BACKUP_DANCE_ID, speed = 1.6 })
 		end
 		return
 	end

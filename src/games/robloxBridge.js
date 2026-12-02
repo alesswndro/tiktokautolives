@@ -3,7 +3,7 @@
 //
 // Comandos no chat:
 //   !rbx NickDoRoblox   (ou !roblox NickDoRoblox) -> entra na pista com o avatar do Roblox
-//   1, 2, 3                                       -> troca entre as danças grátis
+//   1 a 9                                         -> troca entre as danças grátis (as que existirem no script)
 import crypto from 'node:crypto';
 
 const ROBLOX_NAME = /^[A-Za-z0-9_]{3,20}$/; // regra de nome de usuário do Roblox
@@ -84,7 +84,7 @@ export class RobloxBridgeGame {
       return 0;
     }
     const n = Number(comment.trim());
-    if (this.registered.has(uniqueId) && [1, 2, 3].includes(n)) {
+    if (this.registered.has(uniqueId) && Number.isInteger(n) && n >= 1 && n <= 9) {
       this.push({ type: 'dance', tiktokId: uniqueId, index: n });
     } else if (this.registered.has(uniqueId)) {
       this.push({ type: 'active', tiktokId: uniqueId }); // falou no chat: não sai por inatividade
