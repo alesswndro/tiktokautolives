@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel de Controle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { background: #111320; color: #eee; font-family: system-ui, Arial, sans-serif; margin: 0; padding: 24px; display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+  @media (max-width: 800px) { body { grid-template-columns: 1fr; padding: 16px; } }
+  section { background: #1b1e30; border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+  h2 { margin: 0 0 12px; font-size: 16px; text-transform: uppercase; color: #ffb703; letter-spacing: 1px; }
+  input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #333a5c; background: #0f1120; color: #eee; }
+  button { cursor: pointer; background: #2c3260; border: 0; margin: 4px 4px 0 0; }
+  button:hover { background: #3b4380; }
+  button.primary { background: #ff4d6d; }
+  .row { display: flex; gap: 8px; } .row input { flex: 1; min-width: 0; }
+  .status div { padding: 4px 0; color: #aab; } .status b { color: #fff; }
+  #chat { height: 260px; overflow-y: auto; font-size: 14px; background: #0f1120; border-radius: 8px; padding: 8px; }
+  #chat .ok { color: #2ec27e; font-weight: bold; } #chat .gift { color: #ff9ec0; }
+  iframe { width: 100%; aspect-ratio: 9/16; max-height: 85vh; border: 0; border-radius: 14px; background: #000; }
+  .preview { position: relative; width: 100%; max-width: 480px; aspect-ratio: 9/16; overflow: hidden; border-radius: 14px; }
+  .preview iframe { position: absolute; top: 0; left: 0; width: 1080px; height: 1920px; transform-origin: 0 0; max-height: none; aspect-ratio: auto; }
+  code { background: #0f1120; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div>
+  <section>
+    <h2>Conexão TikTok</h2>
+    <div class="row"><input id="user" placeholder="@seu_usuario"><button class="primary" onclick="send({action:'connect', username: user.value})">Conectar</button></div>
+    <button onclick="send({action:'disconnect'})">Desconectar</button>
+    <div class="status" id="status"></div>
+  </section>
+  <section>
+    <h2>Jogo</h2>
+    <button onclick="send({action:'game:start'})">▶ Iniciar</button>
+    <button onclick="send({action:'game:stop'})">⏸ Pausar</button>
+    <button onclick="send({action:'game:skip'})">⏭ Pular rodada</button>
+    <button onclick="confirm('Zerar ranking?') && send({action:'leaderboard:reset'})">Zerar ranking</button>
+  </section>
+  <section>
+    <h2>Simulador (teste sem live)</h2>
+    <button onclick="send({action:'sim:start'})">Ligar espectadores falsos</button>
+    <button onclick="send({action:'sim:stop'})">Desligar</button>
+    <div class="row" style="margin-top:8px"><input id="msg" placeholder="Mandar msg como espectador" onkeydown="if(event.key==='Enter'){send({action:'sim:chat',text:msg.value});msg.value=''}"></div>
+  </section>
+  <section>
+    <h2>Chat ao vivo</h2>
+    <div id="chat"></div>
+  </section>
+  <section>
+    <h2>Como usar o overlay</h2>
+    No TikTok LIVE Studio ou OBS, adicione uma <b>Fonte de navegador</b> com a URL
+    <code id="ovl"></code>, tamanho <b>1080×1920</b>.
+  </section>
+</div>
+<div><div class="preview" id="pv"><iframe src="/overlay.html"></iframe></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('ovl').textContent = `${location.origin}/overlay.html`;
+let ws;
+function send(o) { ws?.readyState === 1 && ws.send(JSON.stringify(o)); }
+function log(html) { const c = $('chat'); c.insertAdjacentHTML('beforeend', `<div>${html}</div>`); while (c.children.length > 200) c.firstChild.remove(); c.scrollTop = c.scrollHeight; }
+function fit() { const pv = $('pv'); pv.querySelector('iframe').style.transform = `scale(${pv.clientWidth / 1080})`; }
+addEventListener('resize', fit); fit();
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'status') {
+      const s = m.status;
+      $('status').innerHTML = `<div>TikTok: <b>${esc(s.tiktok)}</b> ${s.username ? '(@' + esc(s.username) + ')' : ''}</div>
+        <div>Espectadores: <b>${s.viewers}</b> · Curtidas: <b>${s.likes}</b></div>
+        <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
+    }
+    if (m.type === 'chat') log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`);
+    if (m.type === 'round:correct') log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`);
+    if (m.type === 'gift') log(`<span class="gift">🎁 ${esc(m.user.nickname)}: ${m.count}x ${esc(m.giftName)}</span>`);
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();
+</script>
+</body>
+</html>
