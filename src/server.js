@@ -203,7 +203,7 @@ function simTick() {
   const r = Math.random();
   if (r < 0.06) {
     // maioria rosas, de vez em quando presente maior
-    const [giftName, diamonds] = pick([['Rose', 1], ['Rose', 1], ['Rose', 1], ['Donut', 30], ['Presente grande', 99]]);
+    const [giftName, diamonds] = pick([['Rose', 1], ['Rose', 1], ['Rose', 1], ['Donut', 30], ['Presente de teste (99)', 99]]);
     return onGift(user, giftName, diamonds, 1);
   }
   if (r < 0.2) return onLike(user, 1 + Math.floor(Math.random() * 5));
