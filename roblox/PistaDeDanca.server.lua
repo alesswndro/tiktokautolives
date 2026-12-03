@@ -46,8 +46,8 @@ local FREE_DANCES = {
 
 -- Cada presente faz uma dança. Em "gifts" coloque o nome do presente (em inglês e/ou português,
 -- tanto faz maiúscula) ou o ID dele (número). O painel mostra o ID de cada presente que chega.
--- Presente que não está na lista: usa a dança da primeira linha (o Passinho), porque presente
--- maior não pode dar menos que uma rosa. Todo presente conta moedas pro ranking do pódio.
+-- Presente que não está na lista não muda a dança (a pessoa continua com a que estava).
+-- Todo presente conta moedas pro ranking do pódio e dá lugar garantido.
 local GIFT_DANCES = {
 	{ icon = "🌹", title = "Rosa", gifts = { "Rose", "Rosa" }, dance = { name = "Passinho do Jamal", emoteId = 72000852005319 } },
 }
@@ -428,7 +428,7 @@ local function label(text, y, h, size, color)
 end
 local giftLine = {}
 for _, g in ipairs(GIFT_DANCES) do
-	table.insert(giftLine, ("%s %s%s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), #GIFT_DANCES == 1 and " (ou qualquer presente)" or "", g.dance.name))
+	table.insert(giftLine, ("%s %s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), g.dance.name))
 end
 label("PISTA DE DANÇA", 0, 95, 88, GOLD)
 local danceNumbers = {}
@@ -529,7 +529,7 @@ local function danceForGift(ev)
 			return g.dance
 		end
 	end
-	return GIFT_DANCES[1] and GIFT_DANCES[1].dance or FREE_DANCES[1]
+	return nil -- presente sem dança própria: mantém a dança atual
 end
 
 ----------------------------------------------------------------------------------
@@ -1268,14 +1268,16 @@ local function applyGift(d, ev)
 	d.lastActive = os.clock()
 	d.vip = true -- presente = lugar garantido
 	local dance = danceForGift(ev)
-	playDance(d, dance)
+	if dance then
+		playDance(d, dance)
+	end
 	-- coroa depois da dança: o emote (plano B) reaplica o visual do avatar
 	local total = (ev.diamonds or 1) * (ev.count or 1)
 	if CONFIG.CROWN_MIN_COINS > 0 and total >= CONFIG.CROWN_MIN_COINS then
 		giveCrown(d)
 	end
 	styleName(d)
-	setStatus(("🎁 %s: %s!"):format(d.displayName, dance.name))
+	setStatus(dance and ("🎁 %s: %s!"):format(d.displayName, dance.name) or ("🎁 %s mandou presente!"):format(d.displayName))
 	requestFocus(d, true)
 end
 
