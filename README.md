@@ -32,6 +32,8 @@ Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos
 Coloque arquivos `.mp3`/`.ogg`/`.m4a`/`.wav` na pasta `musicas/`. Eles tocam em ordem aleatória, em loop, e o nome da música aparece no topo da tela.
 **O chat troca a música por votação:** cada pessoa digita `!pular` (1 voto por música) e, com 5 votos, pula pra próxima. O número de votos se ajusta no painel. Dá pra adicionar músicas com o programa aberto. No modo Roblox, o nome da música e os votos aparecem na placa da pista.
 
+**Pedido de música pelo catálogo:** comece o nome dos arquivos com o número (`01 Nome.mp3`, `02 Nome.mp3`...). Cada rosa vale 1 crédito; com 5, a pessoa digita `!musica 12` e a música toca em seguida. `!musicas` mostra o catálogo na tela (ele também aparece sozinho a cada 5 minutos). Na tela aparece só o nome antes do " - " (sem o artista).
+
 - O som sai pelo overlay. No LIVE Studio/OBS, deixe o áudio da fonte de navegador ativado.
 - A prévia no painel é muda de propósito, pra não tocar duas vezes.
 - **Use só música sem direitos autorais** (YouTube Audio Library, Pixabay Music etc.). Música famosa ou de trend faz o TikTok silenciar ou derrubar a live.
@@ -79,6 +81,7 @@ Variáveis opcionais:
 | `GAME` | jogo inicial: `pista-de-danca` (padrão) ou `guess-flag` |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
 | `MAX_DANCERS` | limite de dançarinos (padrão 40) |
+| `MUSIC_REQUEST_COST` | rosas por pedido de música (padrão 5; também ajustável no painel) |
 | `MUSIC_SKIP_VOTES` | votos de `!pular` pra trocar a música (padrão 5; também ajustável no painel) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |
 | `PORT` | porta (padrão 3000) |

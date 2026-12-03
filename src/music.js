@@ -1,24 +1,42 @@
 // Playlist da live: toca os arquivos da pasta musicas/ em ordem aleatória.
-// O chat pode trocar a música por votação: cada pessoa digita !pular (1 voto por música);
-// quando chega no número de votos configurado, pula pra próxima.
+//
+// Catálogo: cada música tem um número. Se o arquivo começa com número ("12 Phonk Pesado.mp3")
+// usa esse número; os outros são numerados depois, em ordem alfabética.
+//
+// Chat:
+//   !pular          -> 1 voto pra trocar a música (1 voto por pessoa por música)
+//   !musica 12      -> pede a música 12 (custa créditos; cada rosa = 1 crédito)
+//   !musicas        -> mostra o catálogo na tela
 import fs from 'node:fs';
 import path from 'node:path';
-import { shuffle } from './util.js';
+import { shuffle, normalize } from './util.js';
 
 const AUDIO_EXT = new Set(['.mp3', '.ogg', '.m4a', '.wav', '.webm']);
 const SKIP_CMD = /^\s*!(pular|skip)\s*$/i;
+const REQUEST_CMD = /^\s*!m[uú]sica\s+(.+?)\s*$/i;
+const CATALOG_CMD = /^\s*!(m[uú]sicas|catalogo|catálogo)\s*$/i;
+const NUMBER_PREFIX = /^(\d{1,3})\s*[-._)]*\s*(.*)$/;
+// "AI QUE LOUCURA - GORDINHO BOLADO" -> "AI QUE LOUCURA" (o artista atrapalha na tela, que é pequena)
+const shortTitle = t => t.split(' - ')[0].trim() || t;
 
 export class MusicPlayer {
-  constructor({ dir, onState, skipVotes = 5 }) {
+  constructor({ dir, onState, skipVotes = 5, requestCost = 5, requestGifts = ['rose', 'rosa'] }) {
     this.dir = dir;
     this.onState = onState;
     this.skipVotes = skipVotes; // votos necessários pra pular
     this.votes = new Set(); // quem já votou na música atual
+    this.requestCost = requestCost; // créditos (rosas) por pedido
+    this.requestGifts = requestGifts.map(normalize);
+    this.credits = new Map(); // uniqueId -> créditos acumulados
+    this.requests = []; // [{ file, num, title, by, byId }] pedidos na fila (tocam antes do aleatório)
     this.queue = [];
-    this.current = null; // { id, file, url, title }
+    this.current = null; // { id, file, url, num, title, requestedBy }
     this.seq = 0;
     this.volume = 0.6;
     this.paused = false;
+    this.lastCatalogShow = 0;
+    // mostra o catálogo sozinho de tempos em tempos
+    this.catalogTimer = setInterval(() => this.showCatalog(true), 5 * 60_000);
   }
 
   listFiles() {
@@ -29,6 +47,31 @@ export class MusicPlayer {
     }
   }
 
+  // [{ num, title, file }] em ordem de número
+  catalog() {
+    const files = this.listFiles().sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    const used = new Set();
+    const items = [];
+    const rest = [];
+    for (const file of files) {
+      const base = path.basename(file, path.extname(file));
+      const m = NUMBER_PREFIX.exec(base);
+      if (m && m[2] && !used.has(Number(m[1]))) {
+        used.add(Number(m[1]));
+        items.push({ num: Number(m[1]), title: shortTitle(m[2]), fullTitle: m[2], file });
+      } else {
+        rest.push({ title: shortTitle(base), fullTitle: base, file });
+      }
+    }
+    let next = 1;
+    for (const r of rest) {
+      while (used.has(next)) next++;
+      used.add(next);
+      items.push({ num: next, ...r });
+    }
+    return items.sort((a, b) => a.num - b.num);
+  }
+
   publicState() {
     return {
       current: this.current,
@@ -37,6 +80,8 @@ export class MusicPlayer {
       trackCount: this.listFiles().length,
       votes: this.votes.size,
       skipVotes: this.skipVotes,
+      requestCost: this.requestCost,
+      requests: this.requests.map(({ num, title, by }) => ({ num, title, by })),
     };
   }
 
@@ -44,14 +89,33 @@ export class MusicPlayer {
     this.onState({ type: 'music:state', music: this.publicState() });
   }
 
-  // Avança pra próxima (relê a pasta, então dá pra adicionar música com o programa aberto)
-  next() {
+  play(item, requestedBy = null) {
     this.votes.clear();
-    const files = this.listFiles();
-    if (!files.length) {
+    this.current = {
+      id: ++this.seq,
+      file: item.file,
+      url: '/musicas/' + encodeURIComponent(item.file),
+      num: item.num,
+      title: item.title,
+      requestedBy,
+    };
+    this.emit();
+  }
+
+  // Avança: primeiro os pedidos, depois o aleatório (relê a pasta, dá pra adicionar música com o programa aberto)
+  next() {
+    const cat = this.catalog();
+    if (!cat.length) {
+      this.votes.clear();
       this.current = null;
       return this.emit();
     }
+    while (this.requests.length) {
+      const req = this.requests.shift();
+      const item = cat.find(c => c.file === req.file);
+      if (item) return this.play(item, req.by);
+    }
+    const files = cat.map(c => c.file);
     this.queue = this.queue.filter(f => files.includes(f));
     if (!this.queue.length) {
       this.queue = shuffle(files);
@@ -59,13 +123,7 @@ export class MusicPlayer {
       if (this.queue.length > 1 && this.queue[0] === this.current?.file) this.queue.push(this.queue.shift());
     }
     const file = this.queue.shift();
-    this.current = {
-      id: ++this.seq,
-      file,
-      url: '/musicas/' + encodeURIComponent(file),
-      title: path.basename(file, path.extname(file)),
-    };
-    this.emit();
+    this.play(cat.find(c => c.file === file));
   }
 
   start() {
@@ -77,8 +135,40 @@ export class MusicPlayer {
     if (this.current && id === this.current.id) this.next();
   }
 
-  // Chamado pra toda mensagem do chat. Retorna true se era um voto.
+  // Cada rosa = 1 crédito de pedido de música
+  handleGift(user, giftName, count) {
+    if (!this.requestGifts.includes(normalize(giftName))) return;
+    const total = (this.credits.get(user.uniqueId) || 0) + count;
+    this.credits.set(user.uniqueId, total);
+    // completou um pedido: avisa a pessoa que já pode pedir
+    if (total >= this.requestCost && total - count < this.requestCost) {
+      this.onState({ type: 'music:canrequest', user: { nickname: user.nickname } });
+    }
+  }
+
+  showCatalog(auto = false) {
+    const cat = this.catalog();
+    if (!cat.length) return;
+    if (!auto && Date.now() - this.lastCatalogShow < 20_000) return; // !musicas várias vezes seguidas
+    this.lastCatalogShow = Date.now();
+    this.onState({
+      type: 'music:catalog',
+      cost: this.requestCost,
+      items: cat.map(({ num, title }) => ({ num, title })),
+    });
+  }
+
+  // Chamado pra toda mensagem do chat. Retorna true se era um comando de música.
   handleChat(user, comment) {
+    if (CATALOG_CMD.test(comment)) {
+      this.showCatalog();
+      return true;
+    }
+    const req = REQUEST_CMD.exec(comment);
+    if (req) {
+      this.request(user, req[1]);
+      return true;
+    }
     if (!SKIP_CMD.test(comment)) return false;
     if (!this.current || this.listFiles().length < 2) return true;
     if (this.votes.has(user.uniqueId)) return true; // 1 voto por pessoa por música
@@ -93,10 +183,36 @@ export class MusicPlayer {
     return true;
   }
 
+  // !musica 12  (ou parte do nome: !musica phonk pesado)
+  request(user, query) {
+    const cat = this.catalog();
+    const n = Number(query.replace(/^#/, ''));
+    const q = normalize(query);
+    const item = Number.isInteger(n) && n > 0 ? cat.find(c => c.num === n) : cat.find(c => normalize(c.fullTitle).includes(q));
+    const nick = { nickname: user.nickname };
+    if (!item) return this.onState({ type: 'music:requesterror', user: nick, reason: `"${query}" não está no catálogo (digite !musicas)` });
+    if (this.requests.some(r => r.byId === user.uniqueId)) {
+      return this.onState({ type: 'music:requesterror', user: nick, reason: 'você já tem um pedido na fila' });
+    }
+    const credits = this.credits.get(user.uniqueId) || 0;
+    if (credits < this.requestCost) {
+      return this.onState({ type: 'music:needcredits', user: nick, missing: this.requestCost - credits, cost: this.requestCost });
+    }
+    this.credits.set(user.uniqueId, credits - this.requestCost);
+    this.requests.push({ file: item.file, num: item.num, title: item.title, by: user.nickname, byId: user.uniqueId });
+    this.onState({ type: 'music:request', user: nick, num: item.num, title: item.title, position: this.requests.length });
+    this.emit();
+  }
+
   setSkipVotes(n) {
     this.skipVotes = Math.max(1, Math.min(50, Math.round(Number(n) || 5)));
     if (this.votes.size >= this.skipVotes && this.current) this.next();
     else this.emit();
+  }
+
+  setRequestCost(n) {
+    this.requestCost = Math.max(1, Math.min(100, Math.round(Number(n) || 5)));
+    this.emit();
   }
 
   setVolume(v) {

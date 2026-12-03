@@ -49,7 +49,13 @@ export class RobloxBridgeGame {
 
   // Música atual + votos do !pular, pra placa do Roblox
   setMusic(m) {
-    this.music = { title: m.current?.title ?? null, votes: m.votes ?? 0, skipVotes: m.skipVotes ?? 5 };
+    this.music = {
+      title: m.current?.title ?? null,
+      num: m.current?.num ?? null,
+      requestedBy: m.current?.requestedBy ?? null,
+      votes: m.votes ?? 0,
+      skipVotes: m.skipVotes ?? 5,
+    };
     const key = JSON.stringify(this.music);
     if (key === this.lastMusicKey) return;
     this.lastMusicKey = key;

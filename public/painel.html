@@ -58,6 +58,9 @@
     <div id="music" style="color:#aab;margin-bottom:8px"></div>
     <button onclick="send({action:'music:next'})">⏭ Próxima</button>
     <button id="pauseBtn" onclick="send({action:'music:pause', paused: !musicPaused})">⏸ Pausar</button>
+    <div style="margin-top:8px"><button onclick="send({action:'music:showcatalog'})">📋 Mostrar catálogo na tela</button></div>
+    <div class="row" style="margin-top:8px;align-items:center">Rosas por pedido <input id="requestCost" type="number" min="1" max="100" style="max-width:80px"
+      onchange="send({action:'music:requestcost', value: this.value})"></div>
     <div class="row" style="margin-top:8px;align-items:center">Votos pra pular <input id="skipVotes" type="number" min="1" max="50" style="max-width:80px"
       onchange="send({action:'music:skipvotes', value: this.value})"></div>
     <div class="row" style="margin-top:8px;align-items:center">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="padding:0"
@@ -141,9 +144,12 @@ function connect() {
       $('music').innerHTML = mu.trackCount === 0 ? '⚠ Nenhuma música na pasta <code>musicas</code>'
         : `🎵 <b style="color:#fff">${esc(mu.current?.title || '-')}</b><br>${mu.trackCount} músicas · <b>!pular</b> no chat: ${mu.votes}/${mu.skipVotes} votos`;
       if (document.activeElement !== $('skipVotes')) $('skipVotes').value = mu.skipVotes;
+      if (document.activeElement !== $('requestCost')) $('requestCost').value = mu.requestCost;
+      if (mu.requests?.length) $('music').innerHTML += '<br>Pedidos: ' + mu.requests.map(r => `${r.num} ${esc(r.title)} (${esc(r.by)})`).join(' → ');
       $('pauseBtn').textContent = mu.paused ? '▶ Tocar' : '⏸ Pausar';
       if (document.activeElement !== $('vol')) $('vol').value = mu.volume;
     }
+    if (m.type === 'music:request') log(`<span class="gift">🎵 ${esc(m.user.nickname)} pediu ${m.num} · ${esc(m.title)}</span>`);
     if (m.type === 'music:changed') log(`<span class="gift">🎵 ${esc(m.user.nickname)} pulou a música (votação): agora ${esc(m.title)}</span>`);
     if (m.type === 'chat') log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`);
     if (m.type === 'round:correct') log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`);

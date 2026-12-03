@@ -441,7 +441,7 @@ label(table.concat(giftLine, "  •  "), 190, 42, 32)
 label("🏆 TOP 3 presenteadores da live ficam no PÓDIO!", 234, 44, 34, GOLD)
 local rankLabel = label("Pódio vazio: mande um presente!", 280, 46, 34, Color3.fromRGB(255, 240, 200))
 local countLabel = label("0 dançando", 326, 40, 32, Color3.fromRGB(200, 160, 255))
-local musicLabel = label("", 366, 42, 32, Color3.fromRGB(47, 232, 255))
+local musicLabel = label("", 366, 42, 28, Color3.fromRGB(47, 232, 255))
 local statusLabel = label("Conectando ao programa...", 412, 90, 32, Color3.fromRGB(200, 200, 255))
 
 -- Animação do cenário
@@ -1313,7 +1313,9 @@ local function handleEvent(ev, replay)
 			if utf8.len(title) and utf8.len(title) > 26 then
 				title = title:sub(1, utf8.offset(title, 26) - 1) .. "…"
 			end
-			musicLabel.Text = ("🎵 %s  •  digite !pular (%d/%d)"):format(title, ev.votes or 0, ev.skipVotes or 5)
+			local num = ev.num and (tostring(ev.num) .. " · ") or ""
+			local by = ev.requestedBy and " (pedido)" or ""
+			musicLabel.Text = ("🎵 %s%s%s  •  !pular %d/%d  •  !musicas"):format(num, title, by, ev.votes or 0, ev.skipVotes or 5)
 		else
 			musicLabel.Text = ""
 		end

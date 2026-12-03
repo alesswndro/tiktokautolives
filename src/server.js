@@ -36,6 +36,7 @@ let roblox = null; // criado mais abaixo, junto dos jogos
 const music = new MusicPlayer({
   dir: MUSIC_DIR,
   skipVotes: Number(process.env.MUSIC_SKIP_VOTES) || 5,
+  requestCost: Number(process.env.MUSIC_REQUEST_COST) || 5, // rosas por pedido de música
   onState: evt => {
     broadcast(evt);
     if (evt.type === 'music:state') roblox?.setMusic(evt.music); // nome da música + votos na placa do Roblox
@@ -99,6 +100,7 @@ function onChat(user, comment) {
 
 function onGift(user, giftName, diamonds, count, giftId = null) {
   broadcast({ type: 'gift', user, giftName, count, diamonds, giftId });
+  music.handleGift(user, giftName, count); // rosa = crédito de pedido de música
   if (game?.handleGift) return game.handleGift(user, giftName, diamonds, count, giftId);
   // Jogos sem regra própria de presente: 1 diamante = 1 ponto no ranking
   const bonus = Math.max(1, diamonds * count);
@@ -254,6 +256,8 @@ function handleCommand(cmd) {
     case 'music:volume': return music.setVolume(cmd.volume);
     case 'music:pause': return music.setPaused(cmd.paused);
     case 'music:skipvotes': return music.setSkipVotes(cmd.value);
+    case 'music:requestcost': return music.setRequestCost(cmd.value);
+    case 'music:showcatalog': return music.showCatalog(true);
     case 'leaderboard:reset':
       leaderboard.reset();
       roblox.resetRanking();

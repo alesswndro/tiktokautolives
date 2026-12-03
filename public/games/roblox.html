@@ -43,6 +43,10 @@ function connect() {
     const m = JSON.parse(e.data);
     if (m.type === 'roblox:feedback' && m.ok === false) toast(`❌ ${m.tiktokNick || ''}: ${m.robloxName || ''} ${m.reason}`, 'err');
     else if (m.type === 'roblox:top' && m.newFirst) toast(`🥇 ${m.newFirst.tiktokNick} é o novo TOP 1!`, 'gift');
+    else if (m.type === 'music:request') toast(`🎵 ${m.user.nickname} pediu: ${m.title}${m.position > 1 ? ` (${m.position}º na fila)` : ' (toca a seguir)'}`, 'gift');
+    else if (m.type === 'music:needcredits') toast(`🌹 ${m.user.nickname}: faltam ${m.missing} rosa${m.missing > 1 ? 's' : ''} pra pedir música`, 'err');
+    else if (m.type === 'music:requesterror') toast(`❌ ${m.user.nickname}: ${m.reason}`, 'err');
+    else if (m.type === 'music:canrequest') toast(`🎵 ${m.user.nickname} já pode pedir música! (!musica NÚMERO)`, 'gift');
     else if (m.type === 'roblox:gift') toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}!`, 'gift');
     else if (m.type === 'music:changed') toast(`🎵 Votação: ${m.user.nickname} pulou a música!`, 'gift');
     else if (m.type === 'follow') toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
