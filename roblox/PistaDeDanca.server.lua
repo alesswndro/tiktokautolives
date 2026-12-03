@@ -35,7 +35,6 @@ local CONFIG = {
 --   { name = "Nome", emoteId = NUMERO },                   -- emote do Marketplace (número da URL do catálogo)
 --   { name = "Nome", animationId = "rbxassetid://NUMERO" }, -- animação (a 1ª é a padrão do Roblox)
 local FREE_DANCES = {
-	{ name = "Dança padrão", animationId = "rbxassetid://507771019" },
 	{ name = "Brazilian Funk Footwork", emoteId = 88693910954718 },
 	{ name = "Ya Funk Brazil Hips", emoteId = 92405532263152 },
 	{ name = "Passinho Quebradeira", emoteId = 99054845091457 },
@@ -44,10 +43,10 @@ local FREE_DANCES = {
 
 -- Cada presente faz uma dança. Em "gifts" coloque o nome do presente (em inglês e/ou português,
 -- tanto faz maiúscula) ou o ID dele (número). O painel mostra o ID de cada presente que chega.
--- Presente que não está na lista: dá lugar garantido e usa a dança da primeira linha.
+-- Presente que não está na lista: usa a dança da primeira linha (o Passinho), porque presente
+-- maior não pode dar menos que uma rosa. Todo presente conta moedas pro ranking do pódio.
 local GIFT_DANCES = {
 	{ icon = "🌹", title = "Rosa", gifts = { "Rose", "Rosa" }, dance = { name = "Passinho do Jamal", emoteId = 72000852005319 } },
-	{ icon = "🍩", title = "Donut", gifts = { "Donut", "Rosquinha" }, dance = { name = "Dança 2", animationId = "rbxassetid://507776043" } },
 }
 
 -- PÓDIO: os 3 maiores presenteadores da live (soma de moedas, quem calcula é o programa).
@@ -426,7 +425,7 @@ local function label(text, y, h, size, color)
 end
 local giftLine = {}
 for _, g in ipairs(GIFT_DANCES) do
-	table.insert(giftLine, ("%s %s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), g.dance.name))
+	table.insert(giftLine, ("%s %s%s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), #GIFT_DANCES == 1 and " (ou qualquer presente)" or "", g.dance.name))
 end
 label("PISTA DE DANÇA", 0, 95, 88, GOLD)
 local danceNumbers = {}
