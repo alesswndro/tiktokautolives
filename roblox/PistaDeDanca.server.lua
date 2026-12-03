@@ -30,10 +30,16 @@ local CONFIG = {
 	PODIUM_FIRE = true, -- jatos de fogo no novo TOP 1 (false = desliga)
 }
 
--- Dança de quem entra comentando. Pode ser:
+-- Danças grátis: quem entra começa com uma delas aleatória, e troca digitando o número
+-- da posição na lista no chat (1, 2, 3... até 9). Cada linha pode ser:
 --   { name = "Nome", emoteId = NUMERO },                   -- emote do Marketplace (número da URL do catálogo)
---   { name = "Nome", animationId = "rbxassetid://NUMERO" }, -- animação (esta é a padrão do Roblox)
-local FREE_DANCE = { name = "Dança padrão", animationId = "rbxassetid://507771019" }
+--   { name = "Nome", animationId = "rbxassetid://NUMERO" }, -- animação (a 1ª é a padrão do Roblox)
+local FREE_DANCES = {
+	{ name = "Dança padrão", animationId = "rbxassetid://507771019" },
+	{ name = "Brazilian Funk Footwork", emoteId = 88693910954718 },
+	{ name = "Ya Funk Brazil Hips", emoteId = 92405532263152 },
+	{ name = "Passinho Quebradeira", emoteId = 99054845091457 },
+}
 
 -- Cada presente faz uma dança. Em "gifts" coloque o nome do presente (em inglês e/ou português,
 -- tanto faz maiúscula) ou o ID dele (número). O painel mostra o ID de cada presente que chega.
@@ -422,7 +428,11 @@ for _, g in ipairs(GIFT_DANCES) do
 	table.insert(giftLine, ("%s %s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), g.dance.name))
 end
 label("PISTA DE DANÇA", 0, 95, 88, GOLD)
-label("Digite  !rbx SEUNICK  no chat", 90, 52, 46, Color3.fromRGB(47, 232, 255))
+local danceNumbers = {}
+for i = 1, math.min(#FREE_DANCES, 9) do
+	table.insert(danceNumbers, tostring(i))
+end
+label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 90, 52, 42, Color3.fromRGB(47, 232, 255))
 label("🎁 Presente = LUGAR GARANTIDO na pista!", 144, 46, 38, Color3.fromRGB(255, 95, 162))
 label(table.concat(giftLine, "  •  "), 190, 42, 32)
 label("🏆 TOP 3 presenteadores da live ficam no PÓDIO!", 234, 44, 34, GOLD)
@@ -491,7 +501,9 @@ local function resolveDance(entry)
 	return { name = entry.name, emoteId = entry.emoteId }
 end
 
-local freeDance = resolveDance(FREE_DANCE)
+for i, dance in ipairs(FREE_DANCES) do
+	FREE_DANCES[i] = resolveDance(dance)
+end
 for _, g in ipairs(GIFT_DANCES) do
 	g.dance = resolveDance(g.dance)
 end
@@ -514,7 +526,7 @@ local function danceForGift(ev)
 			return g.dance
 		end
 	end
-	return GIFT_DANCES[1] and GIFT_DANCES[1].dance or freeDance
+	return GIFT_DANCES[1] and GIFT_DANCES[1].dance or FREE_DANCES[1]
 end
 
 ----------------------------------------------------------------------------------
@@ -870,7 +882,7 @@ local function createDancer(job)
 	dancerCount += 1
 	refreshCount()
 	styleName(d)
-	playDance(d, freeDance)
+	playDance(d, FREE_DANCES[math.random(#FREE_DANCES)]) -- começa com uma dança grátis aleatória
 	if job.robloxName then
 		feedback({ ok = true, tiktokId = job.tiktokId, robloxName = job.robloxName })
 		setStatus(("🕺 %s entrou na pista!"):format(displayName))
@@ -1175,6 +1187,13 @@ local function handleEvent(ev, replay)
 		pendingTop = {}
 	elseif replay then
 		return -- ao reconectar, só recria quem estava na pista (não repete presentes antigos)
+	elseif ev.type == "dance" and d then
+		-- chat digitou 1, 2, 3...: troca pra essa dança grátis
+		d.lastActive = os.clock()
+		local dance = FREE_DANCES[ev.index]
+		if dance then
+			task.spawn(playDance, d, dance)
+		end
 	elseif ev.type == "active" and d then
 		d.lastActive = os.clock()
 	elseif ev.type == "gift" then
