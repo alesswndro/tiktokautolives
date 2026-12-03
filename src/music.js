@@ -82,6 +82,7 @@ export class MusicPlayer {
       skipVotes: this.skipVotes,
       requestCost: this.requestCost,
       requests: this.requests.map(({ num, title, by }) => ({ num, title, by })),
+      catalog: this.catalog().map(({ num, title }) => ({ num, title })),
     };
   }
 

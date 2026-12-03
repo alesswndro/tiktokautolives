@@ -23,21 +23,23 @@
   .now.changed { animation: flash 1.2s ease-in-out 3; }
   @keyframes flash { 50% { background: #ff4d8d; border-color: #fff; } }
 
-  /* Catálogo de músicas: aparece com !musicas (e sozinho a cada 5 min), páginas de 12 */
-  .catalog { position: absolute; left: 60px; right: 60px; top: 290px; z-index: 20; font-family: 'Fredoka', 'Segoe UI', sans-serif;
-             background: #fffdf7; color: #2a1458; border: 8px solid #2a1458; border-radius: 48px; box-shadow: 0 12px 0 #2a1458;
-             padding: 26px 34px 24px; transform: scale(.2); opacity: 0; transition: transform .45s cubic-bezier(.3,1.5,.5,1), opacity .3s; }
-  .catalog.on { transform: scale(1); opacity: 1; }
-  .catalog h2 { font-size: 54px; font-weight: 700; text-align: center; line-height: 1.1; }
-  .catalog .how { text-align: center; font-size: 34px; font-weight: 700; margin: 10px 0 18px; }
-  .catalog .how b { background: #ff5fa2; color: #fff; border: 4px solid #2a1458; border-radius: 18px; padding: 0 12px; }
-  .catalog .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; align-content: start; }
-  .catalog.paged .grid { min-height: 420px; } /* várias páginas: altura fixa pra o card não pular */
-  .catalog .item { display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 600; min-width: 0; }
-  .catalog .item i { font-style: normal; flex-shrink: 0; min-width: 62px; text-align: center; background: #ffd23f; border: 4px solid #2a1458;
-                     border-radius: 16px; font-weight: 700; }
-  .catalog .item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .catalog .page { text-align: center; font-size: 26px; margin-top: 12px; opacity: .6; }
+  /* Catálogo pequeno no canto direito, sempre visível (ao lado da placa, abaixo do perfil do TikTok
+     e acima dos pódios; fora dos comentários e botões). !musicas faz ele piscar. */
+  .mini { position: absolute; right: 10px; top: 285px; width: 246px; z-index: 20; display: none;
+          font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 600; color: #fff;
+          background: #120a2ee0; border: 4px solid #ffd23f; border-radius: 22px; padding: 10px 12px 8px; }
+  .mini.on { display: block; }
+  .mini .head { font-size: 25px; font-weight: 700; text-align: center; line-height: 1.15; color: #ffd23f; }
+  .mini .head small { display: block; font-size: 21px; color: #ff8cc6; }
+  .mini .list { margin-top: 6px; }
+  .mini .item { display: flex; align-items: center; gap: 7px; font-size: 23px; line-height: 34px; min-width: 0; }
+  .mini .item i { font-style: normal; flex-shrink: 0; min-width: 38px; text-align: center; background: #ffd23f; color: #2a1458;
+                  border-radius: 10px; font-weight: 700; line-height: 28px; }
+  .mini .item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini .item.playing span { color: #3fd7ff; }
+  .mini .page { text-align: center; font-size: 18px; opacity: .7; }
+  .mini.pulse { animation: pulse .5s ease-in-out 6; }
+  @keyframes pulse { 50% { transform: scale(1.06); border-color: #fff; } }
 </style>
 </head>
 <body>
@@ -45,11 +47,10 @@
 <iframe id="game"></iframe>
 <div class="now" id="now"><span class="bars"><i></i><i></i><i></i></span><span id="nowText"></span></div>
 <audio id="audio"></audio>
-<div class="catalog" id="catalog">
-  <h2>🎵 CATÁLOGO DE MÚSICAS</h2>
-  <div class="how" id="catalogHow"></div>
-  <div class="grid" id="catalogGrid"></div>
-  <div class="page" id="catalogPage"></div>
+<div class="mini" id="mini">
+  <div class="head">🎵 !musica Nº<small>🌹 <span id="miniCost">5</span> rosas = pedido</small></div>
+  <div class="list" id="miniList"></div>
+  <div class="page" id="miniPage"></div>
 </div>
 <script>
 // ?preview=1 (usado no painel): mostra tudo, mas não toca som nem controla a playlist
@@ -95,27 +96,25 @@ function playTop1() {
 }
 top1Sound.addEventListener('ended', resumeMusic); // volta do ponto onde parou
 
-// Catálogo na tela: páginas de 12, 5s cada
+// Catálogo pequeno no canto: páginas de 12, trocando a cada 6s
 const PER_PAGE = 12;
-let catalogTimer = null;
-function showCatalog(items, cost) {
-  clearTimeout(catalogTimer);
-  const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
-  const box = document.getElementById('catalog');
-  document.getElementById('catalogHow').innerHTML = `🌹 ${cost} rosas + digite <b>!musica NÚMERO</b>`;
-  let page = 0;
-  box.classList.toggle('paged', pages > 1);
-  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  (function render() {
-    if (page >= pages) { box.classList.remove('on'); return; }
-    document.getElementById('catalogGrid').innerHTML = items.slice(page * PER_PAGE, (page + 1) * PER_PAGE)
-      .map(it => `<div class="item"><i>${it.num}</i><span>${esc(it.title)}</span></div>`).join('');
-    document.getElementById('catalogPage').textContent = pages > 1 ? `página ${page + 1} de ${pages}` : '';
-    box.classList.add('on');
-    page++;
-    catalogTimer = setTimeout(render, pages > 1 ? 5000 : 9000);
-  })();
+let catalogItems = [], catalogPage = 0, playingNum = null;
+const escHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderMini() {
+  const box = document.getElementById('mini');
+  box.classList.toggle('on', catalogItems.length > 0);
+  const pages = Math.max(1, Math.ceil(catalogItems.length / PER_PAGE));
+  catalogPage %= pages;
+  document.getElementById('miniList').innerHTML = catalogItems.slice(catalogPage * PER_PAGE, (catalogPage + 1) * PER_PAGE)
+    .map(it => `<div class="item${it.num === playingNum ? ' playing' : ''}"><i>${it.num}</i><span>${escHtml(it.title)}</span></div>`).join('');
+  document.getElementById('miniPage').textContent = pages > 1 ? `${catalogPage + 1}/${pages}` : '';
 }
+setInterval(() => { catalogPage++; renderMini(); }, 6000);
+function pulseCatalog() {
+  const box = document.getElementById('mini');
+  box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse');
+}
+
 const now = document.getElementById('now');
 let current = null, ws, trackId = null;
 
@@ -125,6 +124,10 @@ audio.addEventListener('error', () => SOUND && trackId && setTimeout(() => ws?.s
 
 function applyMusic(m) {
   const c = m.current;
+  catalogItems = m.catalog || [];
+  playingNum = c?.num ?? null;
+  document.getElementById('miniCost').textContent = m.requestCost;
+  renderMini();
   now.classList.toggle('on', !!c);
   now.classList.toggle('paused', m.paused);
   document.getElementById('nowText').textContent = c ? `${c.num ? c.num + ' · ' : ''}${c.title}${c.requestedBy ? ' (pedida por ' + c.requestedBy + ')' : ''} · !pular (${m.votes}/${m.skipVotes})` : '';
@@ -153,7 +156,7 @@ function connect() {
     } else if ((m.type === 'roblox:top' && m.newFirst) || m.type === 'sound:test') {
       playTop1();
     } else if (m.type === 'music:catalog') {
-      showCatalog(m.items, m.cost);
+      pulseCatalog();
     } else if (m.type === 'music:changed') {
       now.classList.remove('changed'); void now.offsetWidth; now.classList.add('changed');
     }
