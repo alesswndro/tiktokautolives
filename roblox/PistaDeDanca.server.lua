@@ -39,6 +39,7 @@ local FREE_DANCES = {
 	{ name = "Brazilian Funk Footwork", emoteId = 88693910954718 },
 	{ name = "Ya Funk Brazil Hips", emoteId = 92405532263152 },
 	{ name = "Passinho Quebradeira", emoteId = 99054845091457 },
+	{ name = "Chinese Sinister Shuffle", emoteId = 101641487657752 },
 }
 
 -- Cada presente faz uma dança. Em "gifts" coloque o nome do presente (em inglês e/ou português,
