@@ -25,6 +25,9 @@ local CONFIG = {
 	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
 	GIFT_FOCUS_COOLDOWN = 20, -- quem manda presente ganha foco no máximo 1x a cada X segundos
 	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
+	GLOW = 0.15, -- brilho "embaçado" em volta das luzes (bloom). 0 = desliga, 0.3 = forte
+	PODIUM_FX = 0.5, -- força dos efeitos do novo TOP 1 (chuva de brilho e holofote). 0 = desliga, 1 = máximo
+	PODIUM_FIRE = true, -- jatos de fogo no novo TOP 1 (false = desliga)
 }
 
 -- Dança de quem entra comentando. Pode ser:
@@ -135,9 +138,9 @@ for _, e in ipairs(Lighting:GetChildren()) do
 end
 local bloom = Instance.new("BloomEffect")
 bloom.Name = "PistaFX"
-bloom.Intensity = 0.25 -- brilho suave; valores altos estouram a imagem com o neon
+bloom.Intensity = CONFIG.GLOW -- valores altos estouram a imagem com o neon
 bloom.Size = 16
-bloom.Threshold = 2.2
+bloom.Threshold = 2.5
 bloom.Parent = Lighting
 local cc = Instance.new("ColorCorrectionEffect")
 cc.Name = "PistaFX"
@@ -374,12 +377,12 @@ end
 local sparklePart = part({ Name = "ChuvaBrilho", Size = Vector3.new(24, 1, 16), Position = firstPos + Vector3.new(0, 34, 8), Transparency = 1, CanCollide = false })
 local sparkle = Instance.new("ParticleEmitter")
 sparkle.EmissionDirection = Enum.NormalId.Bottom
-sparkle.Rate = 60
+sparkle.Rate = 50 * CONFIG.PODIUM_FX
 sparkle.Lifetime = NumberRange.new(3, 4.5)
 sparkle.Speed = NumberRange.new(6, 10)
 sparkle.SpreadAngle = Vector2.new(15, 15)
-sparkle.Size = NumberSequence.new(0.35)
-sparkle.LightEmission = 1
+sparkle.Size = NumberSequence.new(0.25)
+sparkle.LightEmission = 0.4 * CONFIG.PODIUM_FX -- brilho próprio das partículas (somado ao bloom estoura fácil)
 sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 120, 255), Color3.fromRGB(170, 120, 255))
 sparkle.Enabled = false
 sparkle.Parent = sparklePart
@@ -1025,10 +1028,10 @@ local function applyTop(top)
 		showingFirst = true
 		setFocus(d, "podium", "🥇 NOVO TOP 1! 🥇", PODIUM.focusSeconds)
 		setStatus(("🥇 %s é o NOVO TOP 1!"):format(d.displayName))
-		podiumLight.Brightness = 6
-		sparkle.Enabled = true
+		podiumLight.Brightness = 5 * CONFIG.PODIUM_FX
+		sparkle.Enabled = CONFIG.PODIUM_FX > 0
 		for _, f in ipairs(flames) do
-			f.Enabled = true
+			f.Enabled = CONFIG.PODIUM_FIRE
 		end
 		task.delay(2.5, function()
 			for _, f in ipairs(flames) do
