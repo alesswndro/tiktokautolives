@@ -201,8 +201,12 @@ export class MusicPlayer {
     }
     this.credits.set(user.uniqueId, credits - this.requestCost);
     this.requests.push({ file: item.file, num: item.num, title: item.title, by: user.nickname, byId: user.uniqueId });
-    this.onState({ type: 'music:request', user: nick, num: item.num, title: item.title, position: this.requests.length });
-    this.emit();
+    // Toca NA HORA, a não ser que a música atual também seja um pedido (aí espera ela acabar,
+    // pra ninguém ter o pedido pago cortado por outro)
+    const playNow = !this.current?.requestedBy;
+    this.onState({ type: 'music:request', user: nick, num: item.num, title: item.title, position: playNow ? 0 : this.requests.length });
+    if (playNow) this.next();
+    else this.emit();
   }
 
   setSkipVotes(n) {

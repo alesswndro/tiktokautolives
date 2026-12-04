@@ -27,8 +27,9 @@ local CONFIG = {
 	JOIN_FOCUS_SECONDS = 2.5, -- quanto tempo em cada pessoa
 	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
 	GIFT_FOCUS_COOLDOWN = 20, -- quem manda presente ganha foco no máximo 1x a cada X segundos
-	BRIGHTNESS = 1, -- claridade geral da cena (0.5 = mais escuro, 1.5 = mais claro)
-	GLOW = 0.15, -- brilho "embaçado" em volta das luzes (bloom). 0 = desliga, 0.3 = forte
+	TIME_OF_DAY = 18.6, -- hora do dia: 17.5 = fim de tarde, 18.6 = pôr do sol, 19.5 = começo da noite
+	BRIGHTNESS = 1, -- claridade geral da cena (0.7 = mais escuro, 1.3 = mais claro)
+	GLOW = 0, -- brilho "embaçado" em volta das luzes (bloom). 0 = desligado (recomendado), 0.1 = leve
 	PODIUM_FX = 0.5, -- força dos efeitos do novo TOP 1 (chuva de brilho e holofote). 0 = desliga, 1 = máximo
 	PODIUM_FIRE = true, -- jatos de fogo no novo TOP 1 (false = desliga)
 }
@@ -132,43 +133,47 @@ if baseplate and baseplate:IsA("BasePart") then
 	end
 end
 
--- Iluminação de balada
+-- BAILE AO AR LIVRE: luz natural de fim de tarde (não estoura como neon), céu, paredão
+-- preto no fundo, varal de lâmpadas nas laterais, casinhas e morro ao longe.
 local B = CONFIG.BRIGHTNESS
-Lighting.ClockTime = 0
-Lighting.Brightness = 1.5 * B
-Lighting.Ambient = Color3.fromRGB(math.min(255, 120 * B), math.min(255, 100 * B), math.min(255, 160 * B))
-Lighting.OutdoorAmbient = Color3.fromRGB(math.min(255, 100 * B), math.min(255, 90 * B), math.min(255, 140 * B))
-Lighting.ExposureCompensation = 0
-Lighting.FogEnd = 100000
 for _, e in ipairs(Lighting:GetChildren()) do
-	if e.Name == "PistaFX" then
+	if e.Name == "PistaFX" or e:IsA("Sky") or e:IsA("Atmosphere") or e:IsA("PostEffect") then
 		e:Destroy()
 	end
 end
-local bloom = Instance.new("BloomEffect")
-bloom.Name = "PistaFX"
-bloom.Intensity = CONFIG.GLOW -- valores altos estouram a imagem com o neon
-bloom.Size = 16
-bloom.Threshold = 2.5
-bloom.Parent = Lighting
-local cc = Instance.new("ColorCorrectionEffect")
-cc.Name = "PistaFX"
-cc.Saturation = 0.25
-cc.Contrast = 0.1
-cc.Parent = Lighting
+Lighting.ClockTime = CONFIG.TIME_OF_DAY
+Lighting.Brightness = 2 * B
+Lighting.Ambient = Color3.fromRGB(math.min(255, 70 * B), math.min(255, 70 * B), math.min(255, 90 * B))
+Lighting.OutdoorAmbient = Color3.fromRGB(math.min(255, 120 * B), math.min(255, 115 * B), math.min(255, 140 * B))
+Lighting.ExposureCompensation = 0
+Lighting.GlobalShadows = true
+Lighting.FogEnd = 100000
+local function fx(class, props)
+	local e = Instance.new(class)
+	e.Name = "PistaFX"
+	for k, v in pairs(props) do
+		e[k] = v
+	end
+	e.Parent = Lighting
+	return e
+end
+fx("Sky", { StarCount = 3000, CelestialBodiesShown = true })
+fx("Atmosphere", { Density = 0.3, Offset = 0.15, Color = Color3.fromRGB(200, 160, 200), Decay = Color3.fromRGB(100, 70, 130), Glare = 0, Haze = 1.2 })
+fx("BloomEffect", { Intensity = CONFIG.GLOW, Size = 16, Threshold = 2.5, Enabled = CONFIG.GLOW > 0 })
+fx("ColorCorrectionEffect", { Saturation = 0.15, Contrast = 0.05 })
 
--- Base escura + azulejos neon
+-- Chão de concreto em volta + plataforma escura da pista
+part({ Name = "Chao", Size = Vector3.new(400, 1, 400), Position = Vector3.new(0, FLOOR_TOP - 1.2, -60), Color = Color3.fromRGB(72, 70, 74), Material = Enum.Material.Concrete })
 part({
 	Name = "Base",
 	Size = Vector3.new(COLS * TILE + 4, 1, ROWS * TILE + 30),
 	Position = Vector3.new(0, FLOOR_TOP - 0.7, FLOOR_MIN_Z + ROWS * TILE / 2 - 10),
-	Color = Color3.fromRGB(10, 8, 20),
+	Color = Color3.fromRGB(22, 20, 26),
 	Material = Enum.Material.SmoothPlastic,
 })
-local TILE_PALETTE = {}
-for i, c in ipairs(PALETTE) do
-	TILE_PALETTE[i] = c:Lerp(Color3.new(0, 0, 0), 0.4)
-end
+
+-- Azulejos coloridos SEM neon (mudam de cor, mas não brilham nem estouram)
+local TILE_PALETTE = PALETTE
 local tiles = {}
 for c = 0, COLS - 1 do
 	for r = 0, ROWS - 1 do
@@ -176,83 +181,143 @@ for c = 0, COLS - 1 do
 			Name = "Azulejo",
 			Size = Vector3.new(TILE - 0.3, 0.4, TILE - 0.3),
 			Position = Vector3.new(-COLS * TILE / 2 + TILE / 2 + c * TILE, FLOOR_TOP - 0.2, FLOOR_MIN_Z + TILE / 2 + r * TILE),
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.SmoothPlastic,
+			Reflectance = 0.05,
 			Color = TILE_PALETTE[math.random(#TILE_PALETTE)],
-			Transparency = 0.2,
 		})
 		table.insert(tiles, t)
 	end
 end
 
--- Paredes laterais e do fundo com faixas neon
-local wallColor = Color3.fromRGB(18, 12, 38)
-for _, side in ipairs({ -1, 1 }) do
-	part({ Name = "Parede", Size = Vector3.new(2, 50, 90), Position = Vector3.new(side * (COLS * TILE / 2 + 3), 25, -25), Color = wallColor })
-	for i = 0, 5 do
-		part({
-			Name = "Faixa",
-			Size = Vector3.new(0.4, 40, 1),
-			Position = Vector3.new(side * (COLS * TILE / 2 + 1.8), 22, -60 + i * 14),
-			Material = Enum.Material.Neon,
-			Color = PALETTE[(i % #PALETTE) + 1],
-		})
+-- PAREDÃO: 6 x 3 caixas de som pretas com alto-falantes (pulsam no ritmo)
+local PAREDAO_Z = -57
+local BOX = 5
+local speakers = {} -- { cone, cap, base } pra animação
+for col = 0, 5 do
+	for row = 0, 2 do
+		local cx = -15 + BOX / 2 + col * BOX
+		local cy = FLOOR_TOP + BOX / 2 + row * BOX
+		local front = PAREDAO_Z + 2
+		part({ Name = "Caixa", Size = Vector3.new(BOX - 0.15, BOX - 0.15, 4), Position = Vector3.new(cx, cy, PAREDAO_Z), Color = Color3.fromRGB(14, 14, 17), Material = Enum.Material.SmoothPlastic })
+		local facing = CFrame.Angles(0, math.rad(90), 0) -- cilindro virado pra frente (+Z)
+		part({ Name = "Aro", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 4.3, 4.3), CFrame = CFrame.new(cx, cy, front + 0.05) * facing, Color = Color3.fromRGB(60, 60, 66), Material = Enum.Material.Metal, CanCollide = false })
+		local base = CFrame.new(cx, cy, front + 0.2) * facing
+		local cone = part({ Name = "Cone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.7, 3.7), CFrame = base, Color = Color3.fromRGB(32, 32, 36), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		local cap = part({ Name = "Miolo", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 1.2, 1.2), CFrame = base * CFrame.new(0.1, 0, 0), Color = Color3.fromRGB(18, 18, 20), Material = Enum.Material.SmoothPlastic, CanCollide = false })
+		table.insert(speakers, { cone = cone, cap = cap, base = base })
 	end
 end
-part({ Name = "Fundo", Size = Vector3.new(COLS * TILE + 8, 50, 2), Position = Vector3.new(0, 25, -60), Color = wallColor })
+-- filete de LED roxo em cima do paredão
+part({ Name = "LedParedao", Size = Vector3.new(30, 0.3, 0.3), Position = Vector3.new(0, FLOOR_TOP + 3 * BOX + 0.1, PAREDAO_Z + 2), Color = Color3.fromRGB(170, 70, 255), Material = Enum.Material.Neon, CanCollide = false })
+-- treliça que segura a placa (a placa fica em cima do paredão)
+for _, x in ipairs({ -15.6, 15.6 }) do
+	part({ Name = "Trelica", Size = Vector3.new(0.8, 34, 0.8), Position = Vector3.new(x, FLOOR_TOP + 17, -58.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+end
+part({ Name = "Trelica", Size = Vector3.new(32, 0.8, 0.8), Position = Vector3.new(0, FLOOR_TOP + 34.4, -58.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
 
--- Luz branca de frente (ilumina o rosto dos avatares) + luzes em cima da pista
+-- Varal de lâmpadas nas laterais da pista (luz quente e suave)
+local BULB = Color3.fromRGB(255, 205, 140)
+for _, side in ipairs({ -1, 1 }) do
+	local x = side * 17.5
+	local poles = { -46, -32, -18, -4 }
+	for _, z in ipairs(poles) do
+		part({ Name = "Poste", Size = Vector3.new(0.5, 14, 0.5), Position = Vector3.new(x, FLOOR_TOP + 7, z), Color = Color3.fromRGB(70, 50, 35), Material = Enum.Material.Wood })
+	end
+	for i = 1, #poles - 1 do
+		local z1, z2 = poles[i], poles[i + 1]
+		for b = 0, 9 do
+			local k = b / 9
+			local sag = math.sin(k * math.pi) * 1.6 -- fio caído entre os postes
+			local bulb = part({ Name = "Lampada", Shape = Enum.PartType.Ball, Size = Vector3.new(0.45, 0.45, 0.45), Position = Vector3.new(x, FLOOR_TOP + 13.6 - sag, z1 + (z2 - z1) * k), Color = BULB, Material = Enum.Material.Neon, CanCollide = false })
+			if b == 5 then
+				local pl = Instance.new("PointLight")
+				pl.Brightness = 0.7 * B
+				pl.Range = 18
+				pl.Color = BULB
+				pl.Parent = bulb
+			end
+		end
+	end
+end
+
+-- Luz branca suave de frente (rosto dos avatares)
 local front = part({ Name = "LuzFrente", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 24, 12), Transparency = 1, CanCollide = false })
 front.CFrame = CFrame.lookAt(front.Position, Vector3.new(0, 0, -24)) * CFrame.Angles(math.rad(90), 0, 0)
 local frontLight = Instance.new("SpotLight")
 frontLight.Face = Enum.NormalId.Bottom
-frontLight.Brightness = 1.8 * B
+frontLight.Brightness = 1.2 * B
 frontLight.Range = 60
 frontLight.Angle = 90
 frontLight.Color = Color3.fromRGB(255, 245, 235)
 frontLight.Shadows = false
 frontLight.Parent = front
-for _, z in ipairs({ -38, -24, -10 }) do
-	local p = part({ Name = "LuzTeto", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 16, z), Transparency = 1, CanCollide = false })
-	local pl = Instance.new("PointLight")
-	pl.Brightness = 1.2 * B
-	pl.Range = 30
-	pl.Color = Color3.fromRGB(235, 225, 255)
-	pl.Parent = p
-end
 
--- Globos espelhados
-local balls = {}
-for _, x in ipairs({ -11, 11 }) do
-	local ball = part({
-		Name = "Globo",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(5, 5, 5),
-		Position = Vector3.new(x, 33, -40),
-		Material = Enum.Material.Foil,
-		Color = Color3.fromRGB(220, 220, 230),
-		Reflectance = 0.5,
-		CanCollide = false,
-	})
-	local pl = Instance.new("PointLight")
-	pl.Brightness = 2
-	pl.Range = 25
-	pl.Color = Color3.fromRGB(200, 160, 255)
-	pl.Parent = ball
-	table.insert(balls, ball)
-end
-
--- Holofotes que varrem a pista
+-- 2 holofotes coloridos fracos varrendo a pista (só pra dar movimento)
 local spots = {}
-for i, x in ipairs({ -12, -4, 4, 12 }) do
-	local s = part({ Name = "Holofote", Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 40, -20), Transparency = 1, CanCollide = false })
+for i, x in ipairs({ -12, 12 }) do
+	local s = part({ Name = "Holofote", Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 30, -24), Transparency = 1, CanCollide = false })
 	local sl = Instance.new("SpotLight")
 	sl.Face = Enum.NormalId.Bottom
-	sl.Brightness = 2.5
-	sl.Range = 70
-	sl.Angle = 30
-	sl.Color = PALETTE[i]
+	sl.Brightness = 1.2 * B
+	sl.Range = 60
+	sl.Angle = 28
+	sl.Color = i == 1 and Color3.fromRGB(200, 80, 255) or Color3.fromRGB(60, 200, 255)
 	sl.Parent = s
-	table.insert(spots, { part = s, base = s.Position, phase = i * 1.7 })
+	table.insert(spots, { part = s, base = s.Position, phase = i * 2.1 })
+end
+
+-- Casinhas dos dois lados (com laje, caixa d'água e janelas acesas)
+local HOUSE_COLORS = {
+	Color3.fromRGB(232, 205, 160), Color3.fromRGB(205, 125, 95), Color3.fromRGB(150, 180, 205), Color3.fromRGB(225, 222, 210),
+	Color3.fromRGB(185, 145, 175), Color3.fromRGB(165, 195, 145), Color3.fromRGB(240, 185, 120), Color3.fromRGB(200, 90, 90),
+}
+local WINDOW_ON, WINDOW_OFF = Color3.fromRGB(255, 215, 150), Color3.fromRGB(40, 48, 60)
+local rng = Random.new(42) -- sempre o mesmo bairro
+local function house(x, z, w, d, h)
+	local y = FLOOR_TOP - 0.7
+	part({ Name = "Casa", Size = Vector3.new(w, h, d), Position = Vector3.new(x, y + h / 2, z), Color = HOUSE_COLORS[rng:NextInteger(1, #HOUSE_COLORS)], Material = Enum.Material.Concrete })
+	if rng:NextNumber() < 0.5 then
+		part({ Name = "CaixaDagua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 2, 2), CFrame = CFrame.new(x + w / 4, y + h + 0.8, z - d / 4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 90, 170), Material = Enum.Material.SmoothPlastic })
+	end
+	-- janelas na parede virada pra pista (lado de dentro) e na da frente
+	local inner = x > 0 and -1 or 1
+	local floors = math.max(1, math.floor(h / 4.5))
+	for f = 1, floors do
+		local wy = y + (f - 0.45) * (h / floors)
+		for _, dz in ipairs({ -d / 4, d / 4 }) do
+			local lit = rng:NextNumber() < 0.6
+			part({ Name = "Janela", Size = Vector3.new(0.1, 1.4, 1.2), Position = Vector3.new(x + inner * (w / 2 + 0.05), wy, z + dz), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
+		end
+		local lit = rng:NextNumber() < 0.6
+		part({ Name = "Janela", Size = Vector3.new(1.2, 1.4, 0.1), Position = Vector3.new(x, wy, z + d / 2 + 0.05), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
+	end
+end
+for _, side in ipairs({ -1, 1 }) do
+	for _, ax in ipairs({ 25, 34, 43, 52 }) do
+		for z = -105, -15, 10 do
+			if rng:NextNumber() < 0.75 then
+				house(side * (ax + rng:NextNumber() * 2), z + rng:NextNumber() * 3, rng:NextNumber(6, 8), rng:NextNumber(6, 8), rng:NextNumber(5, 13))
+			end
+		end
+	end
+end
+-- árvores entre a pista e as casas
+for _, side in ipairs({ -1, 1 }) do
+	for _, z in ipairs({ -52, -36, -22, -8 }) do
+		local x = side * 21.5
+		part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 0.9, 0.9), CFrame = CFrame.new(x, FLOOR_TOP + 2.3, z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(85, 60, 40), Material = Enum.Material.Wood })
+		part({ Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.new(5.5, 5.5, 5.5), Position = Vector3.new(x, FLOOR_TOP + 6.8, z), Color = Color3.fromRGB(55, 105, 55), Material = Enum.Material.Grass })
+	end
+end
+-- morro ao longe com luzinhas de casas
+for _, hill in ipairs({ { x = -70, r = 90 }, { x = 30, r = 110 }, { x = 120, r = 80 } }) do
+	local center = Vector3.new(hill.x, -hill.r * 0.55, -260)
+	part({ Name = "Morro", Shape = Enum.PartType.Ball, Size = Vector3.new(hill.r * 2, hill.r * 2, hill.r * 2), Position = center, Color = Color3.fromRGB(45, 60, 50), Material = Enum.Material.Grass, CanCollide = false })
+	for _ = 1, 40 do
+		local a = rng:NextNumber(math.rad(25), math.rad(155))
+		local dir = Vector3.new(math.cos(a) * 0.9, math.sin(a), 0.45).Unit
+		part({ Name = "LuzMorro", Size = Vector3.new(1.4, 1.4, 1.4), Position = center + dir * (hill.r + 0.3), Color = WINDOW_ON, Material = Enum.Material.Neon, CanCollide = false })
+	end
 end
 
 ----------------------------------------------------------------------------------
@@ -444,23 +509,35 @@ local countLabel = label("0 dançando", 326, 40, 32, Color3.fromRGB(200, 160, 25
 local musicLabel = label("", 366, 42, 28, Color3.fromRGB(47, 232, 255))
 local statusLabel = label("Conectando ao programa...", 412, 90, 32, Color3.fromRGB(200, 200, 255))
 
--- Animação do cenário
+-- Animação do cenário: holofotes varrendo, paredão pulsando e azulejos trocando de cor
 local t0 = os.clock()
 RunService.Heartbeat:Connect(function()
 	local t = os.clock() - t0
-	for _, s in ipairs(spots) do
-		s.part.CFrame = CFrame.new(s.base) * CFrame.Angles(math.sin(t * 0.8 + s.phase) * 0.6, 0, math.cos(t * 0.6 + s.phase) * 0.6)
+	for _, sp in ipairs(spots) do
+		sp.part.CFrame = CFrame.new(sp.base) * CFrame.Angles(math.sin(t * 0.7 + sp.phase) * 0.5, 0, math.cos(t * 0.5 + sp.phase) * 0.5)
 	end
-	for _, b in ipairs(balls) do
-		b.CFrame = CFrame.new(b.Position) * CFrame.Angles(0, t * 0.8, 0)
+end)
+task.spawn(function()
+	local beat = 60 / 128 -- batida de funk
+	while true do
+		for _, sk in ipairs(speakers) do
+			sk.cone.CFrame = sk.base * CFrame.new(0.25, 0, 0)
+			sk.cap.CFrame = sk.base * CFrame.new(0.35, 0, 0)
+		end
+		task.wait(0.09)
+		for _, sk in ipairs(speakers) do
+			sk.cone.CFrame = sk.base
+			sk.cap.CFrame = sk.base * CFrame.new(0.1, 0, 0)
+		end
+		task.wait(beat - 0.09)
 	end
 end)
 task.spawn(function()
 	while true do
-		for _ = 1, 12 do
+		for _ = 1, 8 do
 			tiles[math.random(#tiles)].Color = TILE_PALETTE[math.random(#TILE_PALETTE)]
 		end
-		task.wait(0.25)
+		task.wait(0.35)
 	end
 end)
 -- lâmpadas dos pódios ocupados piscam
