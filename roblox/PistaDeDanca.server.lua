@@ -210,10 +210,10 @@ end
 -- filete de LED roxo em cima do paredão
 part({ Name = "LedParedao", Size = Vector3.new(30, 0.3, 0.3), Position = Vector3.new(0, FLOOR_TOP + 3 * BOX + 0.1, PAREDAO_Z + 2), Color = Color3.fromRGB(170, 70, 255), Material = Enum.Material.Neon, CanCollide = false })
 -- treliça que segura a placa (a placa fica em cima do paredão)
-for _, x in ipairs({ -15.6, 15.6 }) do
+for _, x in ipairs({ -17.1, 17.1 }) do
 	part({ Name = "Trelica", Size = Vector3.new(0.8, 34, 0.8), Position = Vector3.new(x, FLOOR_TOP + 17, -58.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
 end
-part({ Name = "Trelica", Size = Vector3.new(32, 0.8, 0.8), Position = Vector3.new(0, FLOOR_TOP + 34.4, -58.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
+part({ Name = "Trelica", Size = Vector3.new(35, 0.8, 0.8), Position = Vector3.new(0, FLOOR_TOP + 34.4, -58.6), Color = Color3.fromRGB(45, 45, 50), Material = Enum.Material.Metal })
 
 -- Varal de lâmpadas nas laterais da pista (luz quente e suave)
 local BULB = Color3.fromRGB(255, 205, 140)
@@ -277,26 +277,26 @@ local function house(x, z, w, d, h)
 	local y = FLOOR_TOP - 0.7
 	part({ Name = "Casa", Size = Vector3.new(w, h, d), Position = Vector3.new(x, y + h / 2, z), Color = HOUSE_COLORS[rng:NextInteger(1, #HOUSE_COLORS)], Material = Enum.Material.Concrete })
 	if rng:NextNumber() < 0.5 then
-		part({ Name = "CaixaDagua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 2, 2), CFrame = CFrame.new(x + w / 4, y + h + 0.8, z - d / 4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 90, 170), Material = Enum.Material.SmoothPlastic })
+		part({ Name = "CaixaDagua", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 2.6, 2.6), CFrame = CFrame.new(x + w / 4, y + h + 0.8, z - d / 4) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 90, 170), Material = Enum.Material.SmoothPlastic })
 	end
 	-- janelas na parede virada pra pista (lado de dentro) e na da frente
 	local inner = x > 0 and -1 or 1
-	local floors = math.max(1, math.floor(h / 4.5))
+	local floors = math.max(1, math.floor(h / 6))
 	for f = 1, floors do
 		local wy = y + (f - 0.45) * (h / floors)
 		for _, dz in ipairs({ -d / 4, d / 4 }) do
 			local lit = rng:NextNumber() < 0.6
-			part({ Name = "Janela", Size = Vector3.new(0.1, 1.4, 1.2), Position = Vector3.new(x + inner * (w / 2 + 0.05), wy, z + dz), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
+			part({ Name = "Janela", Size = Vector3.new(0.1, 1.8, 1.6), Position = Vector3.new(x + inner * (w / 2 + 0.05), wy, z + dz), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
 		end
 		local lit = rng:NextNumber() < 0.6
-		part({ Name = "Janela", Size = Vector3.new(1.2, 1.4, 0.1), Position = Vector3.new(x, wy, z + d / 2 + 0.05), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
+		part({ Name = "Janela", Size = Vector3.new(1.6, 1.8, 0.1), Position = Vector3.new(x, wy, z + d / 2 + 0.05), Color = lit and WINDOW_ON or WINDOW_OFF, Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic, CanCollide = false })
 	end
 end
 for _, side in ipairs({ -1, 1 }) do
-	for _, ax in ipairs({ 25, 34, 43, 52 }) do
-		for z = -105, -15, 10 do
+	for _, ax in ipairs({ 29, 40, 51, 62 }) do
+		for z = -108, -12, 12 do
 			if rng:NextNumber() < 0.75 then
-				house(side * (ax + rng:NextNumber() * 2), z + rng:NextNumber() * 3, rng:NextNumber(6, 8), rng:NextNumber(6, 8), rng:NextNumber(5, 13))
+				house(side * (ax + rng:NextNumber() * 1.5), z + rng:NextNumber() * 2, rng:NextNumber(8, 10), rng:NextNumber(8, 10), rng:NextNumber(7, 17))
 			end
 		end
 	end
@@ -304,7 +304,7 @@ end
 -- árvores entre a pista e as casas
 for _, side in ipairs({ -1, 1 }) do
 	for _, z in ipairs({ -52, -36, -22, -8 }) do
-		local x = side * 21.5
+		local x = side * 21
 		part({ Name = "Tronco", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 0.9, 0.9), CFrame = CFrame.new(x, FLOOR_TOP + 2.3, z) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(85, 60, 40), Material = Enum.Material.Wood })
 		part({ Name = "Copa", Shape = Enum.PartType.Ball, Size = Vector3.new(5.5, 5.5, 5.5), Position = Vector3.new(x, FLOOR_TOP + 6.8, z), Color = Color3.fromRGB(55, 105, 55), Material = Enum.Material.Grass })
 	end
@@ -470,11 +470,14 @@ focus.Parent = ReplicatedStorage
 ----------------------------------------------------------------------------------
 -- PLACA NO FUNDO: título, regras, placar do pódio e status
 ----------------------------------------------------------------------------------
-local sign = part({ Name = "Placa", Size = Vector3.new(COLS * TILE, 14, 0.5), Position = Vector3.new(0, 27, -58.6), Color = Color3.fromRGB(12, 8, 28) })
+-- 33 x 18 studs: o máximo sem invadir o perfil do TikTok (em cima), a lista de músicas (direita)
+-- e o pódio (embaixo). Vai do topo do paredão até a treliça.
+local SIGN_W, SIGN_H = 33, 18
+local sign = part({ Name = "Placa", Size = Vector3.new(SIGN_W, SIGN_H, 0.5), Position = Vector3.new(0, FLOOR_TOP + 16 + SIGN_H / 2, -58.6), Color = Color3.fromRGB(12, 8, 28) })
 local gui = Instance.new("SurfaceGui")
 gui.Face = Enum.NormalId.Back -- virada pra câmera
 gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-gui.CanvasSize = Vector2.new(1080, 504)
+gui.CanvasSize = Vector2.new(1188, 648) -- mesma proporção da placa (36 px por stud)
 gui.LightInfluence = 0
 gui.Parent = sign
 local function label(text, y, h, size, color)
@@ -495,19 +498,18 @@ local giftLine = {}
 for _, g in ipairs(GIFT_DANCES) do
 	table.insert(giftLine, ("%s %s = %s"):format(g.icon or "🎁", g.title or tostring(g.gifts[1]), g.dance.name))
 end
-label("PISTA DE DANÇA", 0, 95, 88, GOLD)
+label("PISTA DE DANÇA", 2, 118, 112, GOLD)
 local danceNumbers = {}
 for i = 1, math.min(#FREE_DANCES, 9) do
 	table.insert(danceNumbers, tostring(i))
 end
-label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 90, 52, 42, Color3.fromRGB(47, 232, 255))
-label(CONFIG.CROWN_MIN_COINS > 0 and ("🎁 Presente = LUGAR GARANTIDO  •  👑 %d+ moedas = COROA"):format(CONFIG.CROWN_MIN_COINS) or "🎁 Presente = LUGAR GARANTIDO na pista!", 144, 46, 34, Color3.fromRGB(255, 95, 162))
-label(table.concat(giftLine, "  •  "), 190, 42, 32)
-label("🏆 TOP 3 presenteadores da live ficam no PÓDIO!", 234, 44, 34, GOLD)
-local rankLabel = label("Pódio vazio: mande um presente!", 280, 46, 34, Color3.fromRGB(255, 240, 200))
-local countLabel = label("0 dançando", 326, 40, 32, Color3.fromRGB(200, 160, 255))
-local musicLabel = label("", 366, 42, 28, Color3.fromRGB(47, 232, 255))
-local statusLabel = label("Conectando ao programa...", 412, 90, 32, Color3.fromRGB(200, 200, 255))
+label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 120, 66, 54, Color3.fromRGB(47, 232, 255))
+label(CONFIG.CROWN_MIN_COINS > 0 and ("🎁 Presente = LUGAR GARANTIDO  •  👑 %d+ moedas = COROA"):format(CONFIG.CROWN_MIN_COINS) or "🎁 Presente = LUGAR GARANTIDO na pista!", 190, 56, 44, Color3.fromRGB(255, 95, 162))
+label(table.concat(giftLine, "  •  "), 250, 54, 44)
+local rankLabel = label("🏆 Top 3 presenteadores sobem no PÓDIO!", 308, 58, 44, GOLD) -- vira "🏆 PÓDIO: 🥇 fulano 31 • ..." 
+local countLabel = label("0 dançando", 372, 50, 40, Color3.fromRGB(200, 160, 255))
+local musicLabel = label("", 426, 50, 36, Color3.fromRGB(47, 232, 255))
+local statusLabel = label("Conectando ao programa...", 482, 110, 40, Color3.fromRGB(200, 200, 255))
 
 -- Animação do cenário: holofotes varrendo, paredão pulsando e azulejos trocando de cor
 local t0 = os.clock()
@@ -1070,7 +1072,7 @@ local function refreshRankLabel(top)
 			table.insert(parts, ("%s %s %d"):format(RANK_ICON[r], d and d.displayName or "...", e.total))
 		end
 	end
-	rankLabel.Text = #parts > 0 and table.concat(parts, "  •  ") or "Pódio vazio: mande um presente!"
+	rankLabel.Text = #parts > 0 and ("🏆 PÓDIO: " .. table.concat(parts, "  •  ")) or "🏆 Top 3 presenteadores sobem no PÓDIO!"
 end
 
 local function applyTop(top)
