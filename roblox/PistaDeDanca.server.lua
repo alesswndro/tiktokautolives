@@ -20,9 +20,7 @@ local CONFIG = {
 	FREE_IDLE_MINUTES = 2, -- quem entrou só comentando sai depois desse tempo parado
 	GIFTER_IDLE_MINUTES = 10, -- quem mandou presente fica bem mais
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
-	CROWN_MIN_COINS = 10, -- presente a partir desse valor dá COROA 3D (0 = desliga)
-	CROWN_MINUTES = 5, -- quanto tempo a coroa dura (renova a cada presente)
-	CROWN_SCALE = 1.85, -- coroado fica um pouco maior que os outros
+	TOP1_CROWN = true, -- coroa 3D no TOP 1 atual do pódio (false = desliga)
 	JOIN_FOCUS = true, -- câmera vai rapidinho em quem entra (false = desliga)
 	JOIN_FOCUS_SECONDS = 2.5, -- quanto tempo em cada pessoa
 	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
@@ -504,7 +502,7 @@ for i = 1, math.min(#FREE_DANCES, 9) do
 	table.insert(danceNumbers, tostring(i))
 end
 label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 120, 66, 54, Color3.fromRGB(47, 232, 255))
-label(CONFIG.CROWN_MIN_COINS > 0 and ("🎁 Presente = LUGAR GARANTIDO  •  👑 %d+ moedas = COROA"):format(CONFIG.CROWN_MIN_COINS) or "🎁 Presente = LUGAR GARANTIDO na pista!", 190, 56, 44, Color3.fromRGB(255, 95, 162))
+label(CONFIG.TOP1_CROWN and "🎁 Presente = LUGAR GARANTIDO  •  👑 TOP 1 usa a COROA" or "🎁 Presente = LUGAR GARANTIDO na pista!", 190, 56, 44, Color3.fromRGB(255, 95, 162))
 label(table.concat(giftLine, "  •  "), 250, 54, 44)
 local rankLabel = label("🏆 Top 3 presenteadores sobem no PÓDIO!", 308, 58, 44, GOLD) -- vira "🏆 PÓDIO: 🥇 fulano 31 • ..." 
 local countLabel = label("0 dançando", 372, 50, 40, Color3.fromRGB(200, 160, 255))
@@ -817,10 +815,6 @@ local function styleName(d)
 		d.nameLabel.Text = RANK_ICON[r] .. " " .. d.displayName
 		d.nameLabel.TextColor3 = RANK_COLOR[r]
 		d.nameLabel.BackgroundColor3 = RANK_BG[r]
-	elseif d.crown then
-		d.nameLabel.Text = "👑 " .. d.displayName
-		d.nameLabel.TextColor3 = GOLD
-		d.nameLabel.BackgroundColor3 = Color3.fromRGB(80, 55, 0)
 	elseif d.vip then
 		d.nameLabel.Text = "🌹 " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
@@ -1038,6 +1032,92 @@ local function inParallel(fns)
 	end
 end
 
+----------------------------------------------------------------------------------
+-- COROA 3D: só o TOP 1 atual usa
+----------------------------------------------------------------------------------
+local CROWN_GOLD = Color3.fromRGB(255, 196, 40)
+
+local function crownPart(props, head, parent)
+	local p = Instance.new("Part")
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in pairs(props) do
+		p[k] = v
+	end
+	p.Parent = parent
+	local w = Instance.new("WeldConstraint") -- presa na cabeça: acompanha a dança
+	w.Part0 = head
+	w.Part1 = p
+	w.Parent = p
+	return p
+end
+
+local function buildCrown(d)
+	local head = d.head
+	local s = head.Size.X -- largura da cabeça (a coroa acompanha o tamanho do avatar)
+	-- topo = o mais alto entre a cabeça e chapéu/cabelo, pra coroa não sumir dentro do chapéu
+	local top = head.Position.Y + head.Size.Y / 2
+	for _, acc in ipairs(d.model:GetChildren()) do
+		local h = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+		local att = h and h:FindFirstChildWhichIsA("Attachment")
+		if att and (att.Name == "HatAttachment" or att.Name == "HairAttachment") then
+			top = math.max(top, h.Position.Y + h.Size.Y / 2)
+		end
+	end
+	top = math.min(top, head.Position.Y + head.Size.Y * 2) -- chapéu gigante: não deixa a coroa voar longe
+	local rot = head.CFrame - head.CFrame.Position
+	local base = CFrame.new(head.Position.X, top + s * 0.08, head.Position.Z) * rot
+
+	local crown = Instance.new("Model")
+	crown.Name = "Coroa"
+	crown.Parent = d.model
+	-- aro
+	crownPart({
+		Name = "Aro",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(s * 0.28, s * 1.05, s * 1.05),
+		CFrame = base * CFrame.Angles(0, 0, math.rad(90)),
+		Color = CROWN_GOLD,
+		Material = Enum.Material.Metal,
+		Reflectance = 0.25,
+	}, head, crown)
+	-- pontas com pedras
+	local jewels = { Color3.fromRGB(255, 40, 80), Color3.fromRGB(40, 140, 255), Color3.fromRGB(60, 230, 120) }
+	for i = 1, 5 do
+		local a = (i / 5) * math.pi * 2
+		local offset = Vector3.new(math.cos(a) * s * 0.45, s * 0.3, math.sin(a) * s * 0.45)
+		crownPart({
+			Name = "Ponta",
+			Size = Vector3.new(s * 0.2, s * 0.2, s * 0.2),
+			CFrame = base * CFrame.new(offset) * CFrame.Angles(math.rad(45), a, math.rad(45)),
+			Color = CROWN_GOLD,
+			Material = Enum.Material.Metal,
+			Reflectance = 0.25,
+		}, head, crown)
+		crownPart({
+			Name = "Pedra",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(s * 0.13, s * 0.13, s * 0.13),
+			CFrame = base * CFrame.new(offset + Vector3.new(0, s * 0.17, 0)),
+			Color = jewels[(i % #jewels) + 1],
+			Material = Enum.Material.Neon,
+		}, head, crown)
+	end
+	return crown
+end
+
+local function removeCrown(d)
+	if d.crown then
+		d.crown:Destroy()
+	end
+	d.crown = nil
+end
+
 -- tira quem estava em cima; volta pro lugar dele na pista se saiu do top 3
 local function dismount(pd)
 	local d = pd.occupant and dancers[pd.occupant]
@@ -1045,8 +1125,9 @@ local function dismount(pd)
 	pd.occupant = nil
 	if d and d.onPodium == pd.rank then
 		d.onPodium = nil
+		removeCrown(d) -- a coroa é do 1º lugar, não da pessoa
 		if not rankOf[d.id] then
-			d.model:ScaleTo(d.crown and CONFIG.CROWN_SCALE or CONFIG.DANCER_SCALE)
+			d.model:ScaleTo(CONFIG.DANCER_SCALE)
 			placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
 			styleName(d)
 		end
@@ -1238,111 +1319,6 @@ local function hearts(d, count)
 	end
 end
 
-----------------------------------------------------------------------------------
--- COROA 3D (presente de CROWN_MIN_COINS+ moedas)
-----------------------------------------------------------------------------------
-local CROWN_GOLD = Color3.fromRGB(255, 196, 40)
-
-local function crownPart(props, head, parent)
-	local p = Instance.new("Part")
-	p.Anchored = false
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.Massless = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	for k, v in pairs(props) do
-		p[k] = v
-	end
-	p.Parent = parent
-	local w = Instance.new("WeldConstraint") -- presa na cabeça: acompanha a dança
-	w.Part0 = head
-	w.Part1 = p
-	w.Parent = p
-	return p
-end
-
-local function buildCrown(d)
-	local head = d.head
-	local s = head.Size.X -- largura da cabeça (a coroa acompanha o tamanho do avatar)
-	-- topo = o mais alto entre a cabeça e chapéu/cabelo, pra coroa não sumir dentro do chapéu
-	local top = head.Position.Y + head.Size.Y / 2
-	for _, acc in ipairs(d.model:GetChildren()) do
-		local h = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
-		local att = h and h:FindFirstChildWhichIsA("Attachment")
-		if att and (att.Name == "HatAttachment" or att.Name == "HairAttachment") then
-			top = math.max(top, h.Position.Y + h.Size.Y / 2)
-		end
-	end
-	top = math.min(top, head.Position.Y + head.Size.Y * 2) -- chapéu gigante: não deixa a coroa voar longe
-	local rot = head.CFrame - head.CFrame.Position
-	local base = CFrame.new(head.Position.X, top + s * 0.08, head.Position.Z) * rot
-
-	local crown = Instance.new("Model")
-	crown.Name = "Coroa"
-	crown.Parent = d.model
-	-- aro
-	crownPart({
-		Name = "Aro",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(s * 0.28, s * 1.05, s * 1.05),
-		CFrame = base * CFrame.Angles(0, 0, math.rad(90)),
-		Color = CROWN_GOLD,
-		Material = Enum.Material.Metal,
-		Reflectance = 0.25,
-	}, head, crown)
-	-- pontas com pedras
-	local jewels = { Color3.fromRGB(255, 40, 80), Color3.fromRGB(40, 140, 255), Color3.fromRGB(60, 230, 120) }
-	for i = 1, 5 do
-		local a = (i / 5) * math.pi * 2
-		local offset = Vector3.new(math.cos(a) * s * 0.45, s * 0.3, math.sin(a) * s * 0.45)
-		crownPart({
-			Name = "Ponta",
-			Size = Vector3.new(s * 0.2, s * 0.2, s * 0.2),
-			CFrame = base * CFrame.new(offset) * CFrame.Angles(math.rad(45), a, math.rad(45)),
-			Color = CROWN_GOLD,
-			Material = Enum.Material.Metal,
-			Reflectance = 0.25,
-		}, head, crown)
-		crownPart({
-			Name = "Pedra",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(s * 0.13, s * 0.13, s * 0.13),
-			CFrame = base * CFrame.new(offset + Vector3.new(0, s * 0.17, 0)),
-			Color = jewels[(i % #jewels) + 1],
-			Material = Enum.Material.Neon,
-		}, head, crown)
-	end
-	return crown
-end
-
-local function giveCrown(d)
-	d.crownUntil = math.max(os.clock(), d.crownUntil or 0) + CONFIG.CROWN_MINUTES * 60
-	if d.crown and d.crown.Parent then
-		return -- já tem: só renovou o tempo
-	end
-	if not d.onPodium then
-		d.model:ScaleTo(CONFIG.CROWN_SCALE)
-		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
-	end
-	d.crown = buildCrown(d)
-	styleName(d)
-end
-
-local function removeCrown(d)
-	if d.crown then
-		d.crown:Destroy()
-	end
-	d.crown = nil
-	d.crownUntil = 0
-	if not d.onPodium then
-		d.model:ScaleTo(CONFIG.DANCER_SCALE)
-		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
-	end
-	styleName(d)
-end
-
 local function applyGift(d, ev)
 	d.lastActive = os.clock()
 	d.vip = true -- presente = lugar garantido
@@ -1350,25 +1326,21 @@ local function applyGift(d, ev)
 	if dance then
 		playDance(d, dance)
 	end
-	-- coroa depois da dança: o emote (plano B) reaplica o visual do avatar
-	local total = (ev.diamonds or 1) * (ev.count or 1)
-	if CONFIG.CROWN_MIN_COINS > 0 and total >= CONFIG.CROWN_MIN_COINS then
-		giveCrown(d)
-	end
 	styleName(d)
 	setStatus(dance and ("🎁 %s: %s!"):format(d.displayName, dance.name) or ("🎁 %s mandou presente!"):format(d.displayName))
 	requestFocus(d, true)
 end
 
--- Quem ficou parado sai (top 3 nunca sai)
+-- Quem ficou parado sai (top 3 nunca sai) + coroa sempre no TOP 1
 task.spawn(function()
 	while true do
 		task.wait(1)
 		local now = os.clock()
+		local first = podiums[1].occupant and dancers[podiums[1].occupant]
+		if CONFIG.TOP1_CROWN and first and first.onPodium == 1 and not (first.crown and first.crown.Parent) then
+			first.crown = buildCrown(first)
+		end
 		for id, d in pairs(dancers) do
-			if d.crown and d.crownUntil < now then
-				removeCrown(d)
-			end
 			local limit = (d.vip and CONFIG.GIFTER_IDLE_MINUTES or CONFIG.FREE_IDLE_MINUTES) * 60
 			if not isProtected(id) and not d.onPodium and now - d.lastActive > limit then
 				removeDancer(id)
