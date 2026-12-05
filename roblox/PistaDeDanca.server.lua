@@ -21,6 +21,7 @@ local CONFIG = {
 	GIFTER_IDLE_MINUTES = 10, -- quem mandou presente fica bem mais
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
 	TOP1_CROWN = true, -- coroa 3D no TOP 1 atual do pódio (false = desliga)
+	VIP_MIN_COINS = 10, -- quem soma isso em presentes na live ganha o título 💎 VIP (0 = desliga)
 	JOIN_FOCUS = true, -- câmera vai rapidinho em quem entra (false = desliga)
 	JOIN_FOCUS_SECONDS = 2.5, -- quanto tempo em cada pessoa
 	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
@@ -502,7 +503,7 @@ for i = 1, math.min(#FREE_DANCES, 9) do
 	table.insert(danceNumbers, tostring(i))
 end
 label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 120, 66, 54, Color3.fromRGB(47, 232, 255))
-label(CONFIG.TOP1_CROWN and "🎁 Presente = LUGAR GARANTIDO  •  👑 TOP 1 usa a COROA" or "🎁 Presente = LUGAR GARANTIDO na pista!", 190, 56, 44, Color3.fromRGB(255, 95, 162))
+label("🎁 Presente = LUGAR GARANTIDO" .. (CONFIG.VIP_MIN_COINS > 0 and ("  •  💎 %d+ moedas = VIP"):format(CONFIG.VIP_MIN_COINS) or "") .. (CONFIG.TOP1_CROWN and "  •  👑 TOP 1 = COROA" or ""), 190, 56, 38, Color3.fromRGB(255, 95, 162))
 label(table.concat(giftLine, "  •  "), 250, 54, 44)
 local rankLabel = label("🏆 Top 3 presenteadores sobem no PÓDIO!", 308, 58, 44, GOLD) -- vira "🏆 PÓDIO: 🥇 fulano 31 • ..." 
 local countLabel = label("0 dançando", 372, 50, 40, Color3.fromRGB(200, 160, 255))
@@ -616,6 +617,7 @@ local dancers = {} -- tiktokId -> dados
 local dancerCount = 0
 local userIdCache = {}
 local rankOf = {} -- tiktokId -> 1/2/3 (top 3 de presentes, vindo do programa)
+local coinsById = {} -- tiktokId -> moedas mandadas nesta live (pro título VIP; não some se a pessoa sair da pista)
 
 -- 12 lugares em zigue-zague (cada fileira deslocada da da frente, ninguém fica atrás de ninguém).
 -- Calculado pra tela vertical: pés entre 54% e 71% da altura, longe das bordas e dos comentários.
@@ -815,6 +817,10 @@ local function styleName(d)
 		d.nameLabel.Text = RANK_ICON[r] .. " " .. d.displayName
 		d.nameLabel.TextColor3 = RANK_COLOR[r]
 		d.nameLabel.BackgroundColor3 = RANK_BG[r]
+	elseif CONFIG.VIP_MIN_COINS > 0 and (coinsById[d.id] or 0) >= CONFIG.VIP_MIN_COINS then
+		d.nameLabel.Text = "💎 VIP " .. d.displayName
+		d.nameLabel.TextColor3 = Color3.fromRGB(255, 240, 255)
+		d.nameLabel.BackgroundColor3 = Color3.fromRGB(110, 40, 200)
 	elseif d.vip then
 		d.nameLabel.Text = "🌹 " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
@@ -1322,12 +1328,19 @@ end
 local function applyGift(d, ev)
 	d.lastActive = os.clock()
 	d.vip = true -- presente = lugar garantido
+	local before = coinsById[d.id] or 0
+	coinsById[d.id] = before + (ev.diamonds or 1) * (ev.count or 1)
+	local becameVip = CONFIG.VIP_MIN_COINS > 0 and before < CONFIG.VIP_MIN_COINS and coinsById[d.id] >= CONFIG.VIP_MIN_COINS
 	local dance = danceForGift(ev)
 	if dance then
 		playDance(d, dance)
 	end
 	styleName(d)
-	setStatus(dance and ("🎁 %s: %s!"):format(d.displayName, dance.name) or ("🎁 %s mandou presente!"):format(d.displayName))
+	if becameVip then
+		setStatus(("💎 %s agora é VIP!"):format(d.displayName))
+	else
+		setStatus(dance and ("🎁 %s: %s!"):format(d.displayName, dance.name) or ("🎁 %s mandou presente!"):format(d.displayName))
+	end
 	requestFocus(d, true)
 end
 
@@ -1371,6 +1384,7 @@ local function handleEvent(ev, replay)
 			musicLabel.Text = ""
 		end
 	elseif ev.type == "clear" then
+		table.clear(coinsById)
 		table.clear(joinQueue)
 		table.clear(focusQueue)
 		for id in pairs(dancers) do
