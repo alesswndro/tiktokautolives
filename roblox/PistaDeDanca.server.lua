@@ -22,7 +22,6 @@ local CONFIG = {
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
 	TOP1_CROWN = true, -- coroa 3D no TOP 1 atual do pódio (false = desliga)
 	VIP_MIN_COINS = 10, -- quem soma isso em presentes na live ganha o título 💎 VIP (0 = desliga)
-	VIP_SCALE = 1.75, -- VIP fica um pouco maior (normal 1.6, TOP 1 = 2)
 	JOIN_FOCUS = true, -- câmera vai rapidinho em quem entra (false = desliga)
 	JOIN_FOCUS_SECONDS = 2.5, -- quanto tempo em cada pessoa
 	JOIN_FOCUS_MAX_QUEUE = 3, -- entrou muita gente junto: só os primeiros ganham foco
@@ -58,7 +57,7 @@ local GIFT_DANCES = {
 local PODIUM = {
 	focusSeconds = 5, -- câmera no novo TOP 1 enquanto o pódio sobe
 	scaleFirst = 2, -- tamanho do avatar no 1º lugar
-	scaleOthers = 1.8, -- tamanho no 2º e 3º (maior que o VIP, menor que o TOP 1)
+	scaleOthers = 1.7, -- tamanho no 2º e 3º
 }
 
 -- Usada quando um emote é recusado pelo Roblox (dança padrão 1 do Roblox)
@@ -619,12 +618,6 @@ local dancerCount = 0
 local userIdCache = {}
 local rankOf = {} -- tiktokId -> 1/2/3 (top 3 de presentes, vindo do programa)
 local coinsById = {} -- tiktokId -> moedas mandadas nesta live (pro título VIP; não some se a pessoa sair da pista)
-local function isVip(id)
-	return CONFIG.VIP_MIN_COINS > 0 and (coinsById[id] or 0) >= CONFIG.VIP_MIN_COINS
-end
-local function floorScale(id) -- tamanho na pista (fora do pódio)
-	return isVip(id) and CONFIG.VIP_SCALE or CONFIG.DANCER_SCALE
-end
 
 -- 12 lugares em zigue-zague (cada fileira deslocada da da frente, ninguém fica atrás de ninguém).
 -- Calculado pra tela vertical: pés entre 54% e 71% da altura, longe das bordas e dos comentários.
@@ -824,7 +817,7 @@ local function styleName(d)
 		d.nameLabel.Text = RANK_ICON[r] .. " " .. d.displayName
 		d.nameLabel.TextColor3 = RANK_COLOR[r]
 		d.nameLabel.BackgroundColor3 = RANK_BG[r]
-	elseif isVip(d.id) then
+	elseif CONFIG.VIP_MIN_COINS > 0 and (coinsById[d.id] or 0) >= CONFIG.VIP_MIN_COINS then
 		d.nameLabel.Text = "💎 VIP " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.fromRGB(255, 240, 255)
 		d.nameLabel.BackgroundColor3 = Color3.fromRGB(110, 40, 200)
@@ -956,7 +949,7 @@ local function createDancer(job)
 	hrp.Anchored = true
 	model.Parent = dancersFolder
 
-	model:ScaleTo(floorScale(job.tiktokId))
+	model:ScaleTo(CONFIG.DANCER_SCALE)
 	local jitter = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
 	local home = SLOTS[slot] + jitter
 	local yaw = math.pi + (math.random() - 0.5) * 0.5 -- de frente pra câmera
@@ -1140,7 +1133,7 @@ local function dismount(pd)
 		d.onPodium = nil
 		removeCrown(d) -- a coroa é do 1º lugar, não da pessoa
 		if not rankOf[d.id] then
-			d.model:ScaleTo(floorScale(d.id))
+			d.model:ScaleTo(CONFIG.DANCER_SCALE)
 			placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
 			styleName(d)
 		end
@@ -1338,10 +1331,6 @@ local function applyGift(d, ev)
 	local before = coinsById[d.id] or 0
 	coinsById[d.id] = before + (ev.diamonds or 1) * (ev.count or 1)
 	local becameVip = CONFIG.VIP_MIN_COINS > 0 and before < CONFIG.VIP_MIN_COINS and coinsById[d.id] >= CONFIG.VIP_MIN_COINS
-	if becameVip and not d.onPodium then
-		d.model:ScaleTo(CONFIG.VIP_SCALE) -- cresce na hora que vira VIP
-		placeOnGround(d.model, d.home, FLOOR_TOP, d.yaw)
-	end
 	local dance = danceForGift(ev)
 	if dance then
 		playDance(d, dance)
