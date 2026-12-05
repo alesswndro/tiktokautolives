@@ -26,21 +26,19 @@
   /* Catálogo pequeno no canto INFERIOR direito, sempre visível: abaixo dos dançarinos da ponta,
      acima da barra de baixo do TikTok e do lado oposto aos comentários (que ficam à esquerda).
      6 músicas por página. !musicas faz ele piscar. */
-  .mini { position: absolute; right: 10px; bottom: 330px; width: 246px; z-index: 20; display: none;
+  .mini { position: absolute; right: 14px; bottom: 330px; width: 226px; z-index: 20; display: none;
           font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 600; color: #fff;
-          background: #120a2ee0; border: 4px solid #ffd23f; border-radius: 22px; padding: 10px 12px 8px; }
+          background: #0000004d; border-radius: 14px; padding: 8px 12px 6px; text-shadow: 0 1px 3px #000c; }
   .mini.on { display: block; }
-  .mini .head { font-size: 25px; font-weight: 700; text-align: center; line-height: 1.15; color: #ffd23f; }
-  .mini .head small { display: block; font-size: 21px; color: #ff8cc6; }
-  .mini .list { margin-top: 6px; }
-  .mini .item { display: flex; align-items: center; gap: 7px; font-size: 23px; line-height: 34px; min-width: 0; }
-  .mini .item i { font-style: normal; flex-shrink: 0; min-width: 38px; text-align: center; background: #ffd23f; color: #2a1458;
-                  border-radius: 10px; font-weight: 700; line-height: 28px; }
+  .mini .head { font-size: 19px; color: #ffd23f; opacity: .95; }
+  .mini .list { margin-top: 3px; }
+  .mini .item { display: flex; gap: 8px; font-size: 20px; line-height: 28px; min-width: 0; color: #ffffffd9; }
+  .mini .item i { font-style: normal; flex-shrink: 0; min-width: 24px; text-align: right; color: #ffd23f; }
   .mini .item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mini .item.playing span { color: #3fd7ff; }
-  .mini .page { text-align: center; font-size: 18px; opacity: .7; }
+  .mini .item.playing span { color: #7fe6ff; }
+  .mini .page { text-align: right; font-size: 15px; opacity: .55; }
   .mini.pulse { animation: pulse .5s ease-in-out 6; }
-  @keyframes pulse { 50% { transform: scale(1.06); border-color: #fff; } }
+  @keyframes pulse { 50% { background: #ffd23f66; } }
 </style>
 </head>
 <body>
@@ -49,7 +47,7 @@
 <div class="now" id="now"><span class="bars"><i></i><i></i><i></i></span><span id="nowText"></span></div>
 <audio id="audio"></audio>
 <div class="mini" id="mini">
-  <div class="head">🎵 !musica Nº<small>🌹 <span id="miniCost">5</span> rosas = pedido</small></div>
+  <div class="head">🎵 !musica Nº · 🌹<span id="miniCost">5</span></div>
   <div class="list" id="miniList"></div>
   <div class="page" id="miniPage"></div>
 </div>
