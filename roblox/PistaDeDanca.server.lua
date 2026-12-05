@@ -16,7 +16,7 @@ local CONFIG = {
 	SERVER_URL = "http://localhost:3000",
 	KEY = "COLE_A_CHAVE_DO_PAINEL_AQUI",
 	POLL_SECONDS = 1,
-	MAX_DANCERS = 12, -- vagas na pista (máximo 12: é o número de lugares da pista)
+	MAX_DANCERS = 16, -- vagas na pista (máximo 16: é o número de lugares da pista)
 	FREE_IDLE_MINUTES = 2, -- quem entrou só comentando sai depois desse tempo parado
 	GIFTER_IDLE_MINUTES = 10, -- quem mandou presente fica bem mais
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
@@ -619,7 +619,7 @@ local userIdCache = {}
 local rankOf = {} -- tiktokId -> 1/2/3 (top 3 de presentes, vindo do programa)
 local coinsById = {} -- tiktokId -> moedas mandadas nesta live (pro título VIP; não some se a pessoa sair da pista)
 
--- 12 lugares em zigue-zague (cada fileira deslocada da da frente, ninguém fica atrás de ninguém).
+-- 16 lugares em zigue-zague (cada fileira deslocada da da frente, ninguém fica atrás de ninguém).
 -- Calculado pra tela vertical: pés entre 54% e 71% da altura, longe das bordas e dos comentários.
 -- "prio" = ordem em que os lugares são ocupados (as fileiras do meio aparecem melhor).
 local SLOT_ROWS = {
@@ -628,6 +628,9 @@ local SLOT_ROWS = {
 	{ z = -34, xs = { -10, 0, 10 }, prio = 3 },
 	{ z = -16, xs = { -5, 5 }, prio = 4 },
 	{ z = -40, xs = { -5, 5 }, prio = 5 },
+	-- pontas (16%-22% e 78%-84% da largura): só enchem quando a pista já tem 12
+	{ z = -28, xs = { -15, 15 }, prio = 6 },
+	{ z = -40, xs = { -15, 15 }, prio = 6 },
 }
 local SLOTS, SLOT_PRIO = {}, {}
 for _, row in ipairs(SLOT_ROWS) do
