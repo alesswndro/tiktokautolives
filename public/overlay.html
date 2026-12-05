@@ -23,9 +23,10 @@
   .now.changed { animation: flash 1.2s ease-in-out 3; }
   @keyframes flash { 50% { background: #ff4d8d; border-color: #fff; } }
 
-  /* Catálogo pequeno no canto direito, sempre visível (ao lado da placa, abaixo do perfil do TikTok
-     e acima dos pódios; fora dos comentários e botões). !musicas faz ele piscar. */
-  .mini { position: absolute; right: 10px; top: 285px; width: 246px; z-index: 20; display: none;
+  /* Catálogo pequeno no canto INFERIOR direito, sempre visível: abaixo dos dançarinos da ponta,
+     acima da barra de baixo do TikTok e do lado oposto aos comentários (que ficam à esquerda).
+     6 músicas por página. !musicas faz ele piscar. */
+  .mini { position: absolute; right: 10px; bottom: 330px; width: 246px; z-index: 20; display: none;
           font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 600; color: #fff;
           background: #120a2ee0; border: 4px solid #ffd23f; border-radius: 22px; padding: 10px 12px 8px; }
   .mini.on { display: block; }
@@ -96,8 +97,8 @@ function playTop1() {
 }
 top1Sound.addEventListener('ended', resumeMusic); // volta do ponto onde parou
 
-// Catálogo pequeno no canto: páginas de 12, trocando a cada 6s
-const PER_PAGE = 12;
+// Catálogo pequeno no canto: páginas de 6, trocando a cada 5s
+const PER_PAGE = 6;
 let catalogItems = [], catalogPage = 0, playingNum = null;
 const escHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function renderMini() {
@@ -109,7 +110,7 @@ function renderMini() {
     .map(it => `<div class="item${it.num === playingNum ? ' playing' : ''}"><i>${it.num}</i><span>${escHtml(it.title)}</span></div>`).join('');
   document.getElementById('miniPage').textContent = pages > 1 ? `${catalogPage + 1}/${pages}` : '';
 }
-setInterval(() => { catalogPage++; renderMini(); }, 6000);
+setInterval(() => { catalogPage++; renderMini(); }, 5000);
 function pulseCatalog() {
   const box = document.getElementById('mini');
   box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse');
