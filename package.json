@@ -17,7 +17,7 @@
   },
   "homepage": "https://github.com/alesswndro/tiktokautolives#readme",
   "dependencies": {
-    "tiktok-live-connector": "^2.5.0",
+    "tiktok-live-connector": "^2.6.0",
     "ws": "^8.23.1"
   },
   "type": "module",

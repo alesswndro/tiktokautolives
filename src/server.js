@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { TikTokLiveConnection, WebcastEvent } from 'tiktok-live-connector';
+import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
 import { DanceFloorGame } from './games/danceFloor.js';
 import { RobloxBridgeGame } from './games/robloxBridge.js';
@@ -28,7 +28,7 @@ function broadcast(msg) {
 }
 
 const leaderboard = new Leaderboard(path.join(__dirname, '..', 'data', 'leaderboard.json'));
-const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [] };
+const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [], events: 0, lastEventAt: 0, lastError: null };
 
 let roblox = null; // criado mais abaixo, junto dos jogos
 
@@ -138,10 +138,32 @@ async function connectTikTok(username) {
 
   connection = new TikTokLiveConnection(username, {
     // EULER_API_KEY é opcional; sem ela o serviço de assinatura tem limite baixo de requisições
-    ...(process.env.EULER_API_KEY ? { signApiKey: process.env.EULER_API_KEY } : {}),
+    // (a lib 2.6 chama de apiKey; versões antigas, de signApiKey)
+    ...(process.env.EULER_API_KEY ? { apiKey: process.env.EULER_API_KEY, signApiKey: process.env.EULER_API_KEY } : {}),
+  });
+  setStatus({ events: 0, lastEventAt: 0, lastError: null });
+
+  // Diagnóstico: conta tudo que chega do TikTok (aparece no painel e na janela preta)
+  let eventsSinceBroadcast = 0;
+  connection.on(ControlEvent.DECODED_DATA, () => {
+    status.events++;
+    status.lastEventAt = Date.now();
+    if (++eventsSinceBroadcast >= 10 || status.events <= 3) {
+      eventsSinceBroadcast = 0;
+      setStatus({});
+    }
+  });
+  connection.on(ControlEvent.WEBSOCKET_CONNECTED, () => console.log('[tiktok] websocket conectado'));
+  connection.on(ControlEvent.ERROR, err => {
+    const msg = err?.info || err?.message || String(err);
+    console.error('[tiktok] erro:', msg, err?.exception?.message || '');
+    setStatus({ lastError: msg });
   });
 
-  connection.on(WebcastEvent.CHAT, d => onChat(toUser(d.user), d.comment || ''));
+  connection.on(WebcastEvent.CHAT, d => {
+    console.log(`[chat] ${d.user?.uniqueId}: ${d.comment}`);
+    onChat(toUser(d.user), d.comment || '');
+  });
   connection.on(WebcastEvent.GIFT, d => {
     // Presentes em sequência (giftType 1) só contam quando a sequência termina
     if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
@@ -163,6 +185,13 @@ async function connectTikTok(username) {
     const state = await connection.connect();
     setStatus({ tiktok: 'conectado' });
     console.log(`[tiktok] conectado na sala ${state.roomId} de @${username}`);
+    // conectou mas nada chega? avisa em vez de fingir que está tudo bem
+    setTimeout(() => {
+      if (connection && status.tiktok === 'conectado' && status.events === 0) {
+        console.warn('[tiktok] conectado, mas nenhum evento chegou em 30s');
+        setStatus({ tiktok: 'conectado, mas SEM EVENTOS (veja a janela preta)' });
+      }
+    }, 30_000);
   } catch (err) {
     console.error('[tiktok] falha ao conectar:', err?.message || err);
     setStatus({ tiktok: `erro: ${err?.message || 'falha'}` });

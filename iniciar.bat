@@ -10,14 +10,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if not exist "node_modules\" (
-  echo Instalando dependencias, so na primeira vez...
-  call npm.cmd install
-  if errorlevel 1 (
-    echo Falha ao instalar dependencias.
-    pause
-    exit /b 1
-  )
+if not exist "node_modules\" echo Instalando dependencias, so na primeira vez...
+rem sempre confere as dependencias: atualizacoes da conexao com o TikTok chegam por aqui
+call npm.cmd install --no-audit --no-fund
+if errorlevel 1 (
+  echo Falha ao instalar dependencias.
+  pause
+  exit /b 1
 )
 
 start "" http://localhost:3000
