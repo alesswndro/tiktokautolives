@@ -28,7 +28,7 @@ function broadcast(msg) {
 }
 
 const leaderboard = new Leaderboard(path.join(__dirname, '..', 'data', 'leaderboard.json'));
-const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [], events: 0, lastEventAt: 0, lastError: null };
+const status = { tiktok: 'desconectado', username: null, viewers: 0, likes: 0, simulator: false, activeGame: null, games: [], events: 0, lastEventAt: 0, lastError: null, eventTypes: {} };
 
 let roblox = null; // criado mais abaixo, junto dos jogos
 
@@ -141,11 +141,18 @@ async function connectTikTok(username) {
     // (a lib 2.6 chama de apiKey; versões antigas, de signApiKey)
     ...(process.env.EULER_API_KEY ? { apiKey: process.env.EULER_API_KEY, signApiKey: process.env.EULER_API_KEY } : {}),
   });
-  setStatus({ events: 0, lastEventAt: 0, lastError: null });
+  setStatus({ events: 0, lastEventAt: 0, lastError: null, eventTypes: {} });
 
   // Diagnóstico: conta tudo que chega do TikTok (aparece no painel e na janela preta)
   let eventsSinceBroadcast = 0;
-  connection.on(ControlEvent.DECODED_DATA, () => {
+  connection.on(ControlEvent.DECODED_DATA, (type, event) => {
+    // nome curto do tipo: "WebcastChatMessage" -> "Chat"
+    const name = String(type).replace(/^Webcast/, '').replace(/Message$/, '');
+    status.eventTypes[name] = (status.eventTypes[name] || 0) + 1;
+    if (status.events < 80) console.log(`[evento] ${name}`);
+    if (/chat|comment|barrage/i.test(name)) {
+      console.log(`[evento] conteúdo de ${name}:`, event?.comment ?? event?.content ?? '', '| user:', event?.user?.uniqueId ?? '?');
+    }
     status.events++;
     status.lastEventAt = Date.now();
     if (++eventsSinceBroadcast >= 10 || status.events <= 3) {

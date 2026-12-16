@@ -120,6 +120,7 @@ function connect() {
         <div>Espectadores: <b>${s.viewers}</b> · Curtidas: <b>${s.likes}</b></div>
         <div>Eventos recebidos do TikTok: <b>${s.events || 0}</b>${s.lastEventAt ? ` (último há ${Math.round((Date.now() - s.lastEventAt) / 1000)}s)` : ''}</div>
         ${s.lastError ? `<div style="color:#ff6b6b">Último erro: ${esc(s.lastError)}</div>` : ''}
+        ${s.events ? `<div style="font-size:13px;color:#99a">Tipos: ${Object.entries(s.eventTypes || {}).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>` : ''}
         <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
       $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
       $('rbxUrl').textContent = location.origin;
