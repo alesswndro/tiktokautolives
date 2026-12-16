@@ -113,11 +113,27 @@ function onLike(user, count) {
   game?.handleLike?.(user, count);
 }
 
+// A lib do TikTok mudou os nomes dos campos na versão 2.6 (protocolo "v3").
+// Estas funções aceitam os dois formatos, pra funcionar com qualquer versão.
 function toUser(u = {}) {
+  const uniqueId = u.uniqueId || u.displayId || u.username || u.id || 'anon';
   return {
-    uniqueId: u.uniqueId || 'anon',
-    nickname: u.nickname || u.uniqueId || 'anon',
-    avatar: u.profilePicture?.url?.[0] || u.profilePicture?.urls?.[0] || null,
+    uniqueId,
+    nickname: u.nickname || uniqueId,
+    avatar: u.profilePicture?.url?.[0] || u.profilePicture?.urls?.[0] || u.avatarThumb?.urlList?.[0] || null,
+  };
+}
+const chatText = d => d.comment ?? d.content ?? '';
+const num = (...vals) => {
+  for (const v of vals) if (v !== undefined && v !== null && v !== '' && !Number.isNaN(Number(v))) return Number(v);
+  return undefined;
+};
+function giftInfo(d) {
+  return {
+    name: d.giftDetails?.giftName || d.gift?.name || d.extendedGiftInfo?.name || 'Presente',
+    diamonds: num(d.giftDetails?.diamondCount, d.gift?.diamondCount, d.extendedGiftInfo?.diamond_count) || 1,
+    type: num(d.giftDetails?.giftType, d.gift?.type),
+    id: d.giftId ?? d.gift?.id ?? null,
   };
 }
 
@@ -151,7 +167,7 @@ async function connectTikTok(username) {
     status.eventTypes[name] = (status.eventTypes[name] || 0) + 1;
     if (status.events < 80) console.log(`[evento] ${name}`);
     if (/chat|comment|barrage/i.test(name)) {
-      console.log(`[evento] conteúdo de ${name}:`, event?.comment ?? event?.content ?? '', '| user:', event?.user?.uniqueId ?? '?');
+      console.log(`[evento] conteúdo de ${name}:`, event?.comment ?? event?.content ?? '', '| user:', event?.user?.uniqueId ?? event?.user?.displayId ?? '?');
     }
     status.events++;
     status.lastEventAt = Date.now();
@@ -168,19 +184,23 @@ async function connectTikTok(username) {
   });
 
   connection.on(WebcastEvent.CHAT, d => {
-    console.log(`[chat] ${d.user?.uniqueId}: ${d.comment}`);
-    onChat(toUser(d.user), d.comment || '');
+    const user = toUser(d.user);
+    const text = chatText(d);
+    console.log(`[chat] ${user.uniqueId}: ${text}`);
+    onChat(user, text);
   });
   connection.on(WebcastEvent.GIFT, d => {
-    // Presentes em sequência (giftType 1) só contam quando a sequência termina
-    if (d.giftDetails?.giftType === 1 && !d.repeatEnd) return;
-    onGift(toUser(d.user), d.giftDetails?.giftName || 'Presente', d.giftDetails?.diamondCount || 1, d.repeatCount || 1, d.giftId ?? null);
+    const g = giftInfo(d);
+    // Presentes em sequência (tipo 1) só contam quando a sequência termina
+    if (g.type === 1 && !d.repeatEnd) return;
+    console.log(`[presente] ${toUser(d.user).uniqueId}: ${d.repeatCount || 1}x ${g.name} (${g.diamonds} moedas, ID ${g.id})`);
+    onGift(toUser(d.user), g.name, g.diamonds, d.repeatCount || 1, g.id);
   });
   connection.on(WebcastEvent.LIKE, d => {
-    setStatus({ likes: d.totalLikeCount ?? status.likes });
-    onLike(toUser(d.user), d.likeCount || 1);
+    setStatus({ likes: num(d.totalLikeCount, d.total) ?? status.likes });
+    onLike(toUser(d.user), num(d.likeCount, d.count) || 1);
   });
-  connection.on(WebcastEvent.ROOM_USER, d => setStatus({ viewers: d.viewerCount ?? status.viewers }));
+  connection.on(WebcastEvent.ROOM_USER, d => setStatus({ viewers: num(d.viewerCount, d.total) ?? status.viewers }));
   connection.on(WebcastEvent.FOLLOW, d => broadcast({ type: 'follow', user: toUser(d.user) }));
   connection.on(WebcastEvent.DISCONNECTED, () => scheduleReconnect(username));
   connection.on(WebcastEvent.STREAM_END, () => {
