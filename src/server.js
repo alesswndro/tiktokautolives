@@ -401,7 +401,8 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Painel:  http://localhost:${PORT}`);
+  console.log(`\n  Versão:  2026-12-16 (chat TikTok 2.6)`);
+  console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);
   // modo automático: o jogo escolhido já começa rodando
