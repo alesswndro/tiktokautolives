@@ -7,7 +7,7 @@
 import crypto from 'node:crypto';
 
 const ROBLOX_NAME = /^[A-Za-z0-9_]{3,20}$/; // regra de nome de usuário do Roblox
-const JOIN_CMD = /^\s*!(?:rbx|roblox)\s+@?(\S+)\s*$/i;
+const JOIN_CMD = /^\s*!?(?:rbx|roblox)\s+@?(\S+)\s*$/i; // "!rbx nick" ou "rbx nick" (muita gente esquece o !)
 
 export class RobloxBridgeGame {
   constructor({ onState, key }) {
