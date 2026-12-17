@@ -12,15 +12,15 @@
 	  4. No painel, selecione o jogo "Avaliador de Outfit"
 
 	Quem calcula os preços é o programa. Este script só monta o cenário,
-	coloca o avatar girando no pedestal e passa os dados pra tela (AvaliadorTela).
+	coloca o avatar girando na plataforma e passa os dados pra tela (AvaliadorTela).
 ]]
 
 local CONFIG = {
 	SERVER_URL = "http://localhost:3000",
 	KEY = "COLE_A_CHAVE_DO_PAINEL_AQUI",
 	POLL_SECONDS = 1,
-	AVATAR_HEIGHT = 10, -- altura do avatar no pedestal (studs). A câmera foi calculada pra 10
-	SPIN_SPEED = 0.6, -- velocidade do giro no pedestal (0 = parado de frente)
+	AVATAR_HEIGHT = 10, -- altura do avatar na plataforma (studs). A câmera foi calculada pra 10
+	SPIN_SPEED = 0.6, -- velocidade do giro da plataforma (0 = parada, avatar de frente)
 	FX = 1, -- força dos efeitos (confete/brilho) nos outfits caros. 0 = desliga
 }
 
@@ -62,9 +62,16 @@ end
 ----------------------------------------------------------------------------------
 -- CENÁRIO
 ----------------------------------------------------------------------------------
-local GOLD = Color3.fromRGB(255, 210, 63)
+local GOLD = Color3.fromRGB(255, 196, 40)
 local PINK = Color3.fromRGB(255, 61, 110)
-local PED_TOP = 3 -- altura do topo do pedestal
+-- cores do cenário (estilo Roblox, claro e minimalista)
+local WALL = Color3.fromRGB(238, 240, 243) -- parede branca
+local FLOOR = Color3.fromRGB(225, 227, 231) -- piso cinza-claro
+local BASEBOARD = Color3.fromRGB(169, 173, 181) -- rodapé cinza que separa parede e piso
+local PLATFORM = Color3.fromRGB(201, 204, 210) -- plataforma giratória
+local PLATFORM_EDGE = Color3.fromRGB(150, 154, 162)
+local PED_TOP = 0.4 -- altura da plataforma (baixinha, quase no chão)
+local PLATFORM_RADIUS = 4.5
 
 local old = workspace:FindFirstChild("Avaliador")
 if old then
@@ -101,95 +108,78 @@ for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
 	end
 end
 
--- chão escuro e brilhante
-part({ Name = "Chao", Size = Vector3.new(120, 1, 120), Position = Vector3.new(0, -0.5, -20), Color = Color3.fromRGB(12, 12, 16), Material = Enum.Material.Glass, Reflectance = 0.25 })
--- parede do fundo
-part({ Name = "Fundo", Size = Vector3.new(120, 60, 1), Position = Vector3.new(0, 30, -16), Color = Color3.fromRGB(16, 12, 22), Material = Enum.Material.SmoothPlastic })
--- faixas neon no fundo
-for i, x in ipairs({ -10, -4, 12, 18 }) do
-	part({ Name = "Faixa" .. i, Size = Vector3.new(0.5, 60, 0.3), Position = Vector3.new(x, 30, -15.4), Color = i % 2 == 0 and PINK or GOLD, Material = Enum.Material.Neon, Transparency = 0.35 })
-end
--- arco atrás do avatar (x = -2.2 porque o fundo está longe: assim fica centralizado atrás dele na câmera)
-for i = 0, 23 do
-	local a = math.rad(i * 7.5 + 3.75)
-	part({
-		Name = "Arco",
-		Size = Vector3.new(0.6, 0.6, 0.6),
-		Shape = Enum.PartType.Ball,
-		Position = Vector3.new(-2.2 + math.cos(a) * 6.5, PED_TOP + math.sin(a) * 15, -12),
-		Color = GOLD,
-		Material = Enum.Material.Neon,
+-- piso e parede
+part({ Name = "Piso", Size = Vector3.new(160, 1, 120), Position = Vector3.new(0, -0.5, -10), Color = FLOOR, Material = Enum.Material.SmoothPlastic })
+part({ Name = "Parede", Size = Vector3.new(160, 80, 1), Position = Vector3.new(0, 40, -16.5), Color = WALL, Material = Enum.Material.SmoothPlastic })
+part({ Name = "Rodape", Size = Vector3.new(160, 1.2, 0.4), Position = Vector3.new(0, 0.6, -15.8), Color = BASEBOARD, Material = Enum.Material.SmoothPlastic })
+
+-- plataforma giratória (gira junto com o personagem; as marcas mostram o giro)
+local platform = Instance.new("Model")
+platform.Name = "Plataforma"
+platform.Parent = root
+local function cylinder(name, height, radius, y, color)
+	return part({
+		Name = name,
+		Parent = platform,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, radius * 2, radius * 2),
+		CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = true,
 	})
 end
-
--- pedestal
-local pedestal = part({
-	Name = "Pedestal",
-	Shape = Enum.PartType.Cylinder,
-	Size = Vector3.new(PED_TOP, 9, 9),
-	CFrame = CFrame.new(0, PED_TOP / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
-	Color = Color3.fromRGB(28, 26, 34),
-	Material = Enum.Material.Marble,
-	CanCollide = true,
-})
-local ring = part({
-	Name = "Anel",
-	Shape = Enum.PartType.Cylinder,
-	Size = Vector3.new(0.25, 9.6, 9.6),
-	CFrame = CFrame.new(0, PED_TOP - 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)),
-	Color = PINK,
-	Material = Enum.Material.Neon,
-})
-local ringBase = part({
-	Name = "AnelBase",
-	Shape = Enum.PartType.Cylinder,
-	Size = Vector3.new(0.25, 10.4, 10.4),
-	CFrame = CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
-	Color = PINK,
-	Material = Enum.Material.Neon,
-	Transparency = 0.3,
-})
-
--- luzes
-local function spot(pos, target, color, brightness)
-	local holder = part({ Name = "Luz", Size = Vector3.new(0.5, 0.5, 0.5), Transparency = 1, CFrame = CFrame.lookAt(pos, target) })
-	local l = Instance.new("SpotLight")
-	l.Face = Enum.NormalId.Front
-	l.Angle = 50
-	l.Range = 40
-	l.Brightness = brightness
-	l.Color = color
-	l.Shadows = true
-	l.Parent = holder
-	return l
+local platformEdge = cylinder("Borda", PED_TOP, PLATFORM_RADIUS, PED_TOP / 2, PLATFORM_EDGE)
+local platformTop = cylinder("Topo", 0.05, PLATFORM_RADIUS - 0.25, PED_TOP + 0.02, PLATFORM)
+platform.PrimaryPart = platformTop
+for i = 0, 7 do
+	local a = math.rad(i * 45)
+	local r = PLATFORM_RADIUS - 0.9
+	part({
+		Name = "Marca",
+		Parent = platform,
+		Size = Vector3.new(0.12, 0.04, 0.8),
+		CFrame = CFrame.new(math.sin(a) * r, PED_TOP + 0.06, math.cos(a) * r) * CFrame.Angles(0, a, 0),
+		Color = PLATFORM_EDGE,
+		Material = Enum.Material.SmoothPlastic,
+	})
 end
-spot(Vector3.new(0, 22, 12), Vector3.new(0, 6, 0), Color3.new(1, 1, 1), 3)
-spot(Vector3.new(-12, 14, 6), Vector3.new(0, 6, 0), PINK, 2)
-local goldSpot = spot(Vector3.new(12, 14, 6), Vector3.new(0, 6, 0), GOLD, 1.5)
+local platformYaw = 0
 
-Lighting.ClockTime = 0
-Lighting.Brightness = 1
-Lighting.Ambient = Color3.fromRGB(70, 60, 80)
-Lighting.OutdoorAmbient = Color3.fromRGB(60, 50, 70)
+-- luz de dia, suave (sem neon nem luz colorida)
+Lighting.ClockTime = 14
+Lighting.GeographicLatitude = 20
+Lighting.Brightness = 2
+Lighting.Ambient = Color3.fromRGB(140, 142, 148)
+Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 158)
 Lighting.FogEnd = 100000
+Lighting.GlobalShadows = true
 pcall(function()
-	Lighting.EnvironmentDiffuseScale = 0.4
-	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.3
+	Lighting.ShadowSoftness = 0.4
 end)
-local sky = Lighting:FindFirstChildOfClass("Sky")
-if sky then
-	sky.StarCount = 0
-	sky.CelestialBodiesShown = false
+for _, fx in ipairs(Lighting:GetChildren()) do
+	if fx:IsA("BloomEffect") or fx:IsA("SunRaysEffect") or fx:IsA("DepthOfFieldEffect") then
+		fx.Enabled = false
+	end
 end
+local fill = part({ Name = "LuzFrente", Size = Vector3.new(0.5, 0.5, 0.5), Transparency = 1, Position = Vector3.new(0, 8, 14) })
+local fillLight = Instance.new("PointLight")
+fillLight.Range = 30
+fillLight.Brightness = 0.6
+fillLight.Color = Color3.new(1, 1, 1)
+fillLight.Shadows = false
+fillLight.Parent = fill
 
--- confete e brilho (outfits caros)
-local fxPart = part({ Name = "Efeitos", Size = Vector3.new(16, 1, 4), Position = Vector3.new(2, 22, 0), Transparency = 1 })
+-- confete e brilho (só nos outfits caros)
+local fxPart = part({ Name = "Efeitos", Size = Vector3.new(16, 1, 4), Position = Vector3.new(2, 19, 0), Transparency = 1 })
 local confetti = Instance.new("ParticleEmitter")
 confetti.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 confetti.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, GOLD),
 	ColorSequenceKeypoint.new(0.5, PINK),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 200, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 170, 255)),
 })
 confetti.Size = NumberSequence.new(0.5)
 confetti.Lifetime = NumberRange.new(3, 5)
@@ -209,7 +199,6 @@ sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSe
 sparkle.Lifetime = NumberRange.new(0.6, 1.2)
 sparkle.Speed = NumberRange.new(6, 12)
 sparkle.SpreadAngle = Vector2.new(180, 180)
-sparkle.LightEmission = 1
 sparkle.Rate = 0
 sparkle.Parent = part({ Name = "Brilho", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, PED_TOP + 1, 0), Transparency = 1 })
 
@@ -245,17 +234,16 @@ local function clearAvatar()
 	end
 end
 
+-- borda da plataforma fica dourada nos outfits caros
 local function setRingColor(color)
-	TweenService:Create(ring, TweenInfo.new(0.6), { Color = color }):Play()
-	TweenService:Create(ringBase, TweenInfo.new(0.6), { Color = color }):Play()
+	TweenService:Create(platformEdge, TweenInfo.new(0.6), { Color = color }):Play()
 end
 
 local function loadAvatar(show)
 	loadToken += 1
 	local token = loadToken
 	clearAvatar()
-	setRingColor(PINK)
-	goldSpot.Brightness = 1.5
+	setRingColor(PLATFORM_EDGE)
 
 	local ok, desc = pcall(Players.GetHumanoidDescriptionFromUserId, Players, show.userId)
 	if token ~= loadToken then
@@ -292,7 +280,7 @@ local function loadAvatar(show)
 		model:ScaleTo(math.clamp(CONFIG.AVATAR_HEIGHT / height, 0.4, 4))
 	end
 
-	-- pé no pedestal
+	-- pé na plataforma
 	local function standY()
 		local cf, size = model:GetBoundingBox()
 		local bottom = cf.Position.Y - size.Y / 2
@@ -312,7 +300,7 @@ local function loadAvatar(show)
 		track:Play()
 	end)
 
-	-- cai no pedestal
+	-- cai na plataforma
 	task.spawn(function()
 		local start = os.clock()
 		while avatar == entry do
@@ -332,14 +320,15 @@ local function loadAvatar(show)
 	feedback({ ok = true, userId = show.userId, robloxName = show.robloxName })
 end
 
--- gira o avatar no pedestal
+-- gira a plataforma o tempo todo; o avatar gira junto com ela
 RunService.Heartbeat:Connect(function(dt)
+	platformYaw += dt * CONFIG.SPIN_SPEED
+	platform:PivotTo(CFrame.new(0, PED_TOP + 0.02, 0) * CFrame.Angles(0, platformYaw, 0) * CFrame.Angles(0, 0, math.rad(90)))
 	local a = avatar
 	if not a or not a.model.Parent then
 		return
 	end
-	a.yaw += dt * CONFIG.SPIN_SPEED
-	a.model:PivotTo(CFrame.new(0, a.y + (a.drop or 8), 0) * CFrame.Angles(0, a.yaw, 0))
+	a.model:PivotTo(CFrame.new(0, a.y + (a.drop or 8), 0) * CFrame.Angles(0, math.pi + platformYaw, 0))
 end)
 
 -- final da contagem: comemora conforme o valor
@@ -352,7 +341,6 @@ local function celebrate(show, token)
 		end
 		if show.big then
 			setRingColor(GOLD)
-			goldSpot.Brightness = 4
 			if CONFIG.FX > 0 then
 				confetti.Rate = 120 * CONFIG.FX
 				sparkle:Emit(math.floor(80 * CONFIG.FX))
@@ -360,8 +348,6 @@ local function celebrate(show, token)
 					confetti.Rate = 0
 				end)
 			end
-		elseif (show.total or 0) == 0 then
-			setRingColor(Color3.fromRGB(120, 120, 130))
 		end
 	end)
 end
@@ -380,8 +366,7 @@ local function handleEvent(ev)
 		loadToken += 1
 		showValue.Value = ""
 		clearAvatar()
-		setRingColor(PINK)
-		goldSpot.Brightness = 1.5
+		setRingColor(PLATFORM_EDGE)
 	elseif ev.type == "queue" then
 		queueValue.Value = HttpService:JSONEncode({ count = ev.count or 0, next = ev.next or {} })
 	elseif ev.type == "ranking" then

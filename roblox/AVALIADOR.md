@@ -1,6 +1,6 @@
 # Avaliador de Outfit no Roblox: como instalar
 
-"Quanto vale seu outfit?": o chat manda `!rbx SEUNICK`, o avatar aparece girando num pedestal, as peças aparecem uma a uma com o preço e o total sobe no fim.
+"Quanto vale seu outfit?": o chat manda `!rbx SEUNICK`, o avatar aparece girando numa plataforma, as peças aparecem uma a uma com o preço e o total sobe no fim.
 
 Quem busca os preços é o **programa** (`iniciar.bat`), nas APIs públicas do Roblox. O Studio só mostra.
 
@@ -48,7 +48,8 @@ A mesma pessoa só volta pra fila 5 minutos depois de ser avaliada (presente lib
 
 ## Ajustes
 
-No `AvaliadorOutfit`: `AVATAR_HEIGHT` (tamanho no pedestal), `SPIN_SPEED` (giro; 0 = parado), `FX` (confete nos outfits caros; 0 = desliga).
+No `AvaliadorOutfit`: `AVATAR_HEIGHT` (tamanho na plataforma), `SPIN_SPEED` (giro da plataforma; 0 = parada), `FX` (confete nos outfits caros; 0 = desliga).
+Cores do cenário (parede, piso, rodapé, plataforma): `WALL`, `FLOOR`, `BASEBOARD`, `PLATFORM` no começo da parte CENÁRIO do `AvaliadorOutfit`.
 No `AvaliadorTela`: `CAM_POS`, `LOOK_AT` e `FOV` (enquadramento). O avatar fica à esquerda porque a câmera está 4 studs à direita dele.
 
 ## Problemas

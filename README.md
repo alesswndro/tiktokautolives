@@ -24,7 +24,7 @@ Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos
 Aparece uma conta (`7 × 8 = ?`) e o chat manda só o número. Os 3 primeiros a acertar pontuam (10, 6, 4) e a rodada acaba. A dificuldade sobe aos poucos: fácil, médio, difícil e insano, e volta pro fácil a cada 30 rodadas. Rodada de 15s (`MATH_SECONDS`). Usa o mesmo ranking da bandeira.
 
 ### Avaliador de Outfit (Roblox)
-"Quanto vale seu outfit?": o chat manda `!rbx SEUNICK`, o avatar aparece girando num pedestal no Studio, as peças aparecem uma a uma com o preço e o valor total sobe no fim, com um selo (DE GRAÇA, BÁSICO, ESTILOSO, RICO, MILIONÁRIO, LENDÁRIO). Fila grátis; qualquer presente fura a fila. Ranking do outfit mais caro da live.
+"Quanto vale seu outfit?": o chat manda `!rbx SEUNICK`, o avatar aparece girando numa plataforma no Studio, as peças aparecem uma a uma com o preço e o valor total sobe no fim, com um selo (DE GRAÇA, BÁSICO, ESTILOSO, RICO, MILIONÁRIO, LENDÁRIO). Fila grátis; qualquer presente fura a fila. Ranking do outfit mais caro da live.
 
 Os preços são calculados pelo programa nas APIs públicas do Roblox: limiteds pelo RAP (preço médio de revenda), o resto pelo preço da loja; corpo/animações (Headless, Korblox...) pelo preço do pacote. Peças fora de venda que não são limited valem o preço que a API informar (muitas vezes 0). É uma estimativa, não o valor real de mercado.
 
