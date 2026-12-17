@@ -105,7 +105,8 @@
     <h2>Roblox</h2>
     <div id="robloxStatus"></div>
     <div id="robloxTop" style="margin-top:8px;color:var(--muted)"></div>
-    <div class="hint">No script <code>PistaDeDanca</code> do Roblox, preencha:<br>
+    <div id="outfitInfo" style="display:none;margin-top:8px;color:var(--muted)"></div>
+    <div class="hint">No script <code id="rbxScript">PistaDeDanca</code> do Roblox, preencha:<br>
       SERVER_URL = <code id="rbxUrl"></code><br>KEY = <code id="rbxKey"></code></div>
   </section>
 
@@ -226,7 +227,15 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('ovl').textContent = `${location.origin}/overlay.html`;
-let ws, musicPaused = false, settings = {}, lastMusic = null;
+let ws, musicPaused = false, settings = {}, lastMusic = null, activeGame = null;
+const outfit = { current: null, queue: { count: 0, next: [] }, top: [] };
+const rbx = n => Number(n || 0).toLocaleString('pt-BR') + ' robux';
+function renderOutfit() {
+  const q = outfit.queue;
+  $('outfitInfo').innerHTML = `<div>Avaliando: <b style="color:var(--text)">${outfit.current ? `${esc(outfit.current.robloxName)} (${esc(outfit.current.tiktokNick)}) · ${rbx(outfit.current.total)}` : 'ninguém'}</b></div>
+    <div>Fila: <b style="color:var(--text)">${q.count}</b>${q.next.length ? ' · ' + q.next.map(n => `${n.priority ? '🌹 ' : ''}${esc(n.robloxName)}`).join(', ') : ''}</div>
+    ${outfit.top.length ? '<div style="margin-top:6px"><b style="color:var(--text)">Mais caros da live</b><br>' + outfit.top.map((u, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(u.robloxName)} · ${rbx(u.total)}`).join('<br>') + '</div>' : ''}`;
+}
 
 // Som da prévia: desligado por padrão pra não tocar duas vezes junto com o OBS
 let previewSound = false;
@@ -286,8 +295,14 @@ function renderStatus(s) {
     ${s.lastError ? `<div style="color:var(--bad)">Último erro: ${esc(s.lastError)}</div>` : ''}
     ${s.events ? `<div style="font-size:12px;color:var(--dim)">${Object.entries(s.eventTypes || {}).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>` : ''}
     <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
-  $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
-  $('skipRound').style.display = ['guess-flag', 'quick-math'].includes(s.activeGame) ? '' : 'none';
+  const studio = s.activeGame === 'roblox' || s.activeGame === 'outfit';
+  $('robloxBox').style.display = studio ? 'block' : 'none';
+  $('robloxTop').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
+  $('outfitInfo').style.display = s.activeGame === 'outfit' ? 'block' : 'none';
+  $('rbxScript').textContent = s.activeGame === 'outfit' ? 'AvaliadorOutfit' : 'PistaDeDanca';
+  activeGame = s.activeGame;
+  $('skipRound').style.display = ['guess-flag', 'quick-math', 'outfit'].includes(s.activeGame) ? '' : 'none';
+  $('skipRound').textContent = s.activeGame === 'outfit' ? '⏭ Pular avaliação' : '⏭ Pular rodada';
   $('rbxUrl').textContent = location.origin;
   $('rbxKey').textContent = s.robloxKey || '';
   $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'on' : ''}"
@@ -329,7 +344,7 @@ function connect() {
       case 'music:state': renderMusic(m.music); break;
       case 'roblox:status':
         $('robloxStatus').innerHTML = m.connected
-          ? `<span class="dot ok"></span><b>Roblox conectado</b> · ${m.dancers} na pista`
+          ? `<span class="dot ok"></span><b>Roblox conectado</b>${m.dancers != null ? ` · ${m.dancers} na pista` : ''}`
           : '<span class="dot bad"></span><b>Roblox não conectado</b> <span style="color:var(--muted)">(dê Play no Studio)</span>';
         break;
       case 'roblox:top': {
@@ -340,6 +355,11 @@ function connect() {
         if (m.newFirst) log(`<span class="gift">🥇 ${esc(m.newFirst.tiktokNick)} é o novo TOP 1 (${m.newFirst.total} moedas)</span>`);
         break;
       }
+      case 'outfit:show': outfit.current = m; renderOutfit(); log(`<span class="ok">👕 ${esc(m.robloxName)}: ${rbx(m.total)} (${esc(m.tier)})</span>`); break;
+      case 'outfit:idle': outfit.current = null; renderOutfit(); break;
+      case 'outfit:queue': outfit.queue = m; renderOutfit(); break;
+      case 'outfit:ranking': outfit.top = m.top; renderOutfit(); break;
+      case 'outfit:joined': log(`<span class="ok">📋 ${esc(m.tiktokNick)} entrou na fila como ${esc(m.robloxName)} (${m.position}º)</span>`); break;
       case 'roblox:join': log(`<span class="ok">🧱 ${esc(m.tiktokNick)} entrou como ${esc(m.robloxName)}</span>`); break;
       case 'roblox:feedback': if (m.ok === false) log(`<span class="err">✖ ${esc(m.robloxName || '')}: ${esc(m.reason)}</span>`); break;
       case 'music:request': log(`<span class="gift">🎵 ${esc(m.user.nickname)} pediu ${m.num} · ${esc(m.title)}</span>`); break;

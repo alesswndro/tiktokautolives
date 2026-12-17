@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Avaliador de Outfit</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+  /* Fundo transparente: no LIVE Studio/OBS, deixe esta fonte POR CIMA da captura do Roblox */
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: transparent; }
+  body { font-family: 'Fredoka', 'Segoe UI', sans-serif; color: #fff; }
+  /* avisos na coluna do avatar (esquerda, na altura das pernas): a direita é a grade de peças
+     e embaixo de 70% ficam os comentários do TikTok */
+  #toasts { position: absolute; z-index: 2; top: 880px; left: 30px; width: 500px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .toast { font-size: 34px; font-weight: 700; padding: 8px 30px; border-radius: 50px; border: 6px solid #2a1458; box-shadow: 0 8px 0 #2a1458;
+           background: #3ddc84; -webkit-text-stroke: 6px #2a1458; paint-order: stroke fill; animation: pop 3.4s forwards; white-space: normal;
+           max-width: 500px; font-size: 28px; border-radius: 26px; padding: 6px 22px; line-height: 1.2; }
+  .toast.gift { background: #ff5fa2; }
+  .toast.err { background: #ff4d4d; }
+  @keyframes pop { 0% { transform: scale(.2); opacity: 0 } 10% { transform: scale(1.08); opacity: 1 } 16% { transform: scale(1) } 85% { opacity: 1 } 100% { opacity: 0; transform: translateY(-30px) } }
+  /* painel: "Avisos na tela" desligado */
+  body.no-toasts #toasts { display: none; }
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div id="previewHint" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;
+  font-size:54px;line-height:1.4;color:#ffffff99;padding:80px;
+  background:repeating-conic-gradient(#ffffff0d 0 25%, transparent 0 50%) 0 0/80px 80px">
+  Avaliador de Outfit<br>Este overlay é transparente:<br>só mostra avisos e música<br>POR CIMA da captura do Roblox</div>
+<script>
+// dentro da prévia do painel (overlay.html?preview=1) mostra o aviso; na live fica invisível
+try {
+  if (new URLSearchParams(parent.location.search).has('preview')) document.getElementById('previewHint').style.display = 'flex';
+} catch { /* fora do overlay */ }
+function toast(text, cls = '') {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => el.remove(), 3400);
+}
+let goalOn = false; // com a meta ligada, o agradecimento aparece na barra da meta
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'overlay:settings') { document.body.classList.toggle('no-toasts', !m.settings.showToasts); goalOn = !!m.settings.showFollowGoal; }
+    if (m.type === 'roblox:feedback' && m.ok === false) toast(`❌ ${m.tiktokNick || ''}: ${m.robloxName || ''} ${m.reason}`, 'err');
+    else if (m.type === 'outfit:joined') toast(m.priority ? `🌹 ${m.tiktokNick} furou a fila!` : `📋 ${m.tiktokNick} entrou na fila (${m.position}º)`, m.priority ? 'gift' : '');
+    else if (m.type === 'outfit:gift') toast(m.queued ? `🌹 ${m.user.nickname} furou a fila! (${m.position}º)` : `🌹 ${m.user.nickname}: mande !rbx SEUNICK pra furar a fila`, 'gift');
+    else if (m.type === 'outfit:show' && m.newFirst) toast(`👑 ${m.tiktokNick} tem o outfit MAIS CARO da live!`, 'gift');
+    else if (m.type === 'music:request') toast(`🎵 ${m.user.nickname} pediu: ${m.title}`, 'gift');
+    else if (m.type === 'music:needcredits') toast(`🌹 ${m.user.nickname}: faltam ${m.missing} rosa${m.missing > 1 ? 's' : ''} pra pedir música`, 'err');
+    else if (m.type === 'follow') !goalOn && toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();
+</script>
+</body>
+</html>

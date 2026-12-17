@@ -10,6 +10,8 @@ import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-co
 import { GuessFlagGame } from './games/guessFlag.js';
 import { RobloxBridgeGame } from './games/robloxBridge.js';
 import { QuickMathGame } from './games/quickMath.js';
+import { OutfitRaterGame } from './games/outfitRater.js';
+import { DemoRobloxApi } from './robloxApi.js';
 import crypto from 'node:crypto';
 import { Leaderboard } from './leaderboard.js';
 import { MusicPlayer } from './music.js';
@@ -176,6 +178,12 @@ const robloxKey = loadRobloxKey();
 roblox = new RobloxBridgeGame({ onState: broadcast, key: robloxKey });
 register(roblox);
 status.robloxKey = robloxKey;
+// Avaliador de outfit: usa a mesma KEY e a mesma URL do Studio (outro place, outro script)
+const outfit = new OutfitRaterGame({
+  onState: broadcast, key: robloxKey,
+  api: process.env.OUTFIT_DEMO === '1' ? new DemoRobloxApi() : undefined,
+});
+register(outfit);
 
 let game = null;
 function switchGame(id) {
@@ -381,6 +389,13 @@ function simTick() {
     const right = game.round && Math.random() < 0.3 ? String(game.round.answer) : null;
     return onChat(user, right || String(Math.floor(Math.random() * 100)));
   }
+  if (game?.id === 'outfit') {
+    if (!simRoblox.has(name) && Math.random() < 0.25) {
+      simRoblox.add(name);
+      return onChat(user, `!rbx ${pick(SIM_ROBLOX_NAMES)}`);
+    }
+    return onChat(user, pick(FAKE_DANCE_CHAT));
+  }
   if (game?.id === 'roblox') {
     // contas públicas conhecidas do Roblox, pra testar com avatares que existem de verdade
     if (!simRoblox.has(name) && Math.random() < 0.5) {
@@ -413,7 +428,7 @@ function handleCommand(cmd) {
     case 'game:switch': return switchGame(cmd.id);
     case 'game:start': return game?.start();
     case 'game:stop': return game?.stop();
-    case 'game:skip': return game?.round && game.endRound();
+    case 'game:skip': return game?.skip ? game.skip() : game?.round && game.endRound();
     case 'sim:start': return startSimulator();
     case 'sim:stop': return stopSimulator();
     case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
@@ -436,6 +451,7 @@ function handleCommand(cmd) {
     case 'leaderboard:reset':
       leaderboard.reset();
       roblox.resetRanking();
+      outfit.resetRanking();
       return broadcast({ type: 'leaderboard', top: [] });
   }
 }
@@ -453,14 +469,20 @@ function sendJson(res, code, obj) {
 function handleRobloxApi(req, res, url) {
   if (url.searchParams.get('key') !== robloxKey) return sendJson(res, 403, { error: 'chave inválida' });
   if (url.pathname === '/roblox/events' && req.method === 'GET') {
-    if (game?.id !== 'roblox') return sendJson(res, 200, { boot: roblox.boot, last: roblox.seq, events: [], inactive: true });
-    return sendJson(res, 200, roblox.poll(Number(url.searchParams.get('since')) || 0, Number(url.searchParams.get('dancers'))));
+    // cada script do Studio diz qual modo ele é (?mode=outfit); o da pista não manda nada
+    const mode = url.searchParams.get('mode') || 'roblox';
+    const target = games[mode];
+    if (!target || game?.id !== mode) return sendJson(res, 200, { boot: target?.boot ?? roblox.boot, last: target?.seq ?? 0, events: [], inactive: true });
+    return sendJson(res, 200, target.poll(Number(url.searchParams.get('since')) || 0, Number(url.searchParams.get('dancers'))));
   }
   if (url.pathname === '/roblox/feedback' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 10_000) req.destroy(); });
     req.on('end', () => {
-      try { roblox.feedback(JSON.parse(body)); } catch { /* ignora */ }
+      try {
+        const fb = JSON.parse(body);
+        (games[url.searchParams.get('mode') || fb.mode || 'roblox'] ?? roblox).feedback(fb);
+      } catch { /* ignora */ }
       sendJson(res, 200, { ok: true });
     });
     return;
@@ -523,7 +545,7 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-18 (entrada por comentário + iscas de curtida)`);
+  console.log(`\n  Versão:  2026-12-18b (avaliador de outfit)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);

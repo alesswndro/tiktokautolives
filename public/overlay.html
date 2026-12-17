@@ -177,7 +177,7 @@ function applyMusic(m) {
   now.classList.toggle('paused', m.paused);
   document.getElementById('nowText').textContent = c ? `${c.num ? c.num + ' · ' : ''}${c.title}${c.requestedBy ? ' (pedida por ' + c.requestedBy + ')' : ''} · !pular (${m.votes}/${m.skipVotes})` : '';
   // no modo Roblox o nome da música aparece na placa da pista (aqui ficaria embaixo do perfil do TikTok)
-  now.style.display = current === 'roblox' ? 'none' : '';
+  now.style.display = current === 'roblox' || current === 'outfit' ? 'none' : '';
   if (!SOUND) return;
   musicVolume = m.volume;
   if (!ducking) audio.volume = m.volume;
@@ -191,7 +191,7 @@ function applyMusic(m) {
 
 // ---------- Meta de seguidores ----------
 // posição da barra em cada jogo (pra não cobrir o que importa)
-const GOAL_TOP = { roblox: '690px', 'guess-flag': '262px', 'quick-math': '262px' };
+const GOAL_TOP = { roblox: '690px', 'guess-flag': '262px', 'quick-math': '262px', outfit: '1250px' };
 let goalState = { count: 0, goal: 10 };
 let likeState = { total: 0, goal: 1000, step: 1000 };
 const fmt = n => n >= 10000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0).replace('.', ',') + ' mil' : String(n);
@@ -254,7 +254,7 @@ function connect() {
     if (m.type === 'status' && m.status.activeGame && m.status.activeGame !== current) {
       current = m.status.activeGame;
       document.getElementById('game').src = `/games/${current}.html`;
-      now.style.display = current === 'roblox' ? 'none' : '';
+      now.style.display = current === 'roblox' || current === 'outfit' ? 'none' : '';
       renderGoal();
     } else if (m.type === 'overlay:settings') {
       opts = m.settings;

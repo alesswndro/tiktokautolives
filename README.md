@@ -23,6 +23,13 @@ Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos
 ### Conta Rápida
 Aparece uma conta (`7 × 8 = ?`) e o chat manda só o número. Os 3 primeiros a acertar pontuam (10, 6, 4) e a rodada acaba. A dificuldade sobe aos poucos: fácil, médio, difícil e insano, e volta pro fácil a cada 30 rodadas. Rodada de 15s (`MATH_SECONDS`). Usa o mesmo ranking da bandeira.
 
+### Avaliador de Outfit (Roblox)
+"Quanto vale seu outfit?": o chat manda `!rbx SEUNICK`, o avatar aparece girando num pedestal no Studio, as peças aparecem uma a uma com o preço e o valor total sobe no fim, com um selo (DE GRAÇA, BÁSICO, ESTILOSO, RICO, MILIONÁRIO, LENDÁRIO). Fila grátis; qualquer presente fura a fila. Ranking do outfit mais caro da live.
+
+Os preços são calculados pelo programa nas APIs públicas do Roblox: limiteds pelo RAP (preço médio de revenda), o resto pelo preço da loja; corpo/animações (Headless, Korblox...) pelo preço do pacote. Peças fora de venda que não são limited valem o preço que a API informar (muitas vezes 0). É uma estimativa, não o valor real de mercado.
+
+Instalação: [roblox/AVALIADOR.md](roblox/AVALIADOR.md). Pra testar sem internet do Roblox: `OUTFIT_DEMO=1` (itens fixos famosos).
+
 ## Meta de seguidores
 
 Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. Vem **desligada**: liga em "O que aparece no overlay", no painel. Com ela ligada aparecem os ajustes (primeira meta e quanto ela sobe). Cada pessoa conta uma vez por sessão do programa.
@@ -84,7 +91,8 @@ Variáveis opcionais:
 |---|---|
 | `TIKTOK_USERNAME` | conecta automaticamente ao iniciar |
 | `EULER_API_KEY` | chave do serviço de assinatura usado pela lib (sem ela, limite baixo de conexões) |
-| `GAME` | jogo inicial: `roblox` (padrão), `guess-flag` ou `quick-math` |
+| `GAME` | jogo inicial: `roblox` (padrão), `guess-flag`, `quick-math` ou `outfit` |
+| `OUTFIT_DEMO=1` | Avaliador de Outfit com preços de demonstração (não chama o Roblox) |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
 | `MATH_SECONDS` | duração da rodada da Conta Rápida (padrão 15) |
 | `MUSIC_REQUEST_COST` | rosas por pedido de música (padrão 5; também ajustável no painel) |
