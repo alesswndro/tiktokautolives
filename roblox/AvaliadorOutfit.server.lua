@@ -289,10 +289,12 @@ local function loadAvatar(show)
 	end
 
 	-- pé na plataforma
+	-- usa a altura do quadril do Humanoid (o mesmo que o Roblox usa pra andar no chão):
+	-- a caixa do modelo erra com acessórios e com a animação parada abaixando o corpo
+	local GROUND = PED_TOP + 0.1 -- topo do disco + marcas
 	local function standY()
-		local cf, size = model:GetBoundingBox()
-		local bottom = cf.Position.Y - size.Y / 2
-		return model:GetPivot().Position.Y - bottom + PED_TOP
+		local hrpY = GROUND + humanoid.HipHeight + hrp.Size.Y / 2
+		return model:GetPivot().Position.Y - hrp.Position.Y + hrpY
 	end
 	local y = standY()
 	local entry = { model = model, userId = show.userId, yaw = math.pi, y = y }
