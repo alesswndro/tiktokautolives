@@ -12,6 +12,7 @@ import { RobloxBridgeGame } from './games/robloxBridge.js';
 import { QuickMathGame } from './games/quickMath.js';
 import { OutfitRaterGame } from './games/outfitRater.js';
 import { DemoRobloxApi } from './robloxApi.js';
+import crypto from 'node:crypto';
 import { Leaderboard } from './leaderboard.js';
 import { MusicPlayer } from './music.js';
 
@@ -169,14 +170,16 @@ register(new QuickMathGame({
   },
 }));
 
-// Chave que o jogo do Roblox manda. Fixa e simples ("tiktok", a mesma que já vem nos scripts).
-// Studio no mesmo PC (localhost) nem precisa dela: a chave só importa se usar túnel público,
-// e aí dá pra trocar com ROBLOX_KEY=outra.
+// Chave que o jogo do Roblox precisa mandar (protege a URL se você usar túnel público)
 function loadRobloxKey() {
-  return process.env.ROBLOX_KEY || 'tiktok';
+  const file = path.join(__dirname, '..', 'data', 'roblox-key.txt');
+  if (process.env.ROBLOX_KEY) return process.env.ROBLOX_KEY;
+  try { return fs.readFileSync(file, 'utf8').trim(); } catch { /* gera uma nova */ }
+  const key = crypto.randomBytes(12).toString('hex');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, key);
+  return key;
 }
-const isLocal = req => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-let lastKeyWarn = 0;
 const robloxKey = loadRobloxKey();
 roblox = new RobloxBridgeGame({ onState: broadcast, key: robloxKey });
 register(roblox);
@@ -470,13 +473,7 @@ function sendJson(res, code, obj) {
 
 // API usada pelo script do Roblox
 function handleRobloxApi(req, res, url) {
-  if (!isLocal(req) && url.searchParams.get('key') !== robloxKey) {
-    if (Date.now() - lastKeyWarn > 10_000) {
-      lastKeyWarn = Date.now();
-      console.log(`[roblox] pedido recusado: KEY errada (veio "${url.searchParams.get('key')}", o certo é "${robloxKey}")`);
-    }
-    return sendJson(res, 403, { error: 'chave inválida' });
-  }
+  if (url.searchParams.get('key') !== robloxKey) return sendJson(res, 403, { error: 'chave inválida' });
   if (url.pathname === '/roblox/events' && req.method === 'GET') {
     // cada script do Studio diz qual modo ele é (?mode=outfit); o da pista não manda nada
     const mode = url.searchParams.get('mode') || 'roblox';
@@ -554,7 +551,7 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-18d (KEY fixa: tiktok)`);
+  console.log(`\n  Versão:  2026-12-18c (seguidores que já tenho)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);

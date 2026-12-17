@@ -17,7 +17,7 @@
 
 local CONFIG = {
 	SERVER_URL = "http://localhost:3000",
-	KEY = "tiktok", -- mesma do painel (com o Studio no mesmo PC nem é conferida)
+	KEY = "COLE_A_CHAVE_DO_PAINEL_AQUI",
 	POLL_SECONDS = 1,
 	AVATAR_HEIGHT = 10, -- altura do avatar na plataforma (studs). A câmera foi calculada pra 10
 	SPIN_SPEED = 0.6, -- velocidade do giro da plataforma (0 = parada, avatar de frente)
@@ -452,7 +452,7 @@ while true do
 			if tostring(res):find("403") then
 				setStatus("⚠ KEY errada: copie a chave do painel")
 			else
-				setStatus("⚠ Programa não encontrado: ele está aberto? SERVER_URL certo? (" .. tostring(res):sub(1, 60) .. ")")
+				setStatus("⚠ Programa não encontrado: ele está aberto? SERVER_URL certo?")
 			end
 		end
 	end

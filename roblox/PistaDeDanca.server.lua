@@ -14,7 +14,7 @@
 
 local CONFIG = {
 	SERVER_URL = "http://localhost:3000",
-	KEY = "tiktok", -- mesma do painel (com o Studio no mesmo PC nem é conferida)
+	KEY = "COLE_A_CHAVE_DO_PAINEL_AQUI",
 	POLL_SECONDS = 1,
 	MAX_DANCERS = 16, -- vagas na pista (máximo 16: é o número de lugares da pista)
 	FREE_IDLE_MINUTES = 2, -- quem entrou só comentando sai depois desse tempo parado
@@ -1669,7 +1669,7 @@ while true do
 			if tostring(res):find("403") then
 				setStatus("⚠ KEY errada: copie a chave do painel")
 			else
-				setStatus("⚠ Programa não encontrado: ele está aberto? SERVER_URL certo? (" .. tostring(res):sub(1, 60) .. ")")
+				setStatus("⚠ Programa não encontrado: ele está aberto? SERVER_URL certo?")
 			end
 		end
 	end
