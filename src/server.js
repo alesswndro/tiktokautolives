@@ -54,7 +54,8 @@ const DEFAULT_SETTINGS = {
   showCatalog: true, // catálogo pequeno no canto
   showToasts: true, // avisos (entrou, presente, acertou...)
   showFollowGoal: false, // barra "META DE SEGUIDORES" (opcional: liga no painel)
-  followGoalStart: 10, // primeira meta
+  followBase: 0, // seguidores que o perfil já tinha antes da live (a barra soma os novos a esse número)
+  followGoalStart: 10, // primeira meta (no total: já tinha + novos)
   followGoalStep: 10, // quanto a meta sobe depois de batida
   showLikeGoal: false, // barra "META DE CURTIDAS" (opcional: liga no painel)
   likeGoalStep: 1000, // meta de curtidas: de quantas em quantas
@@ -63,7 +64,8 @@ let settings = { ...DEFAULT_SETTINGS };
 try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch { /* primeira vez */ }
 function updateSettings(patch = {}) {
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in patch) settings[k] = patch[k];
-  settings.followGoalStart = clampInt(settings.followGoalStart, 1, 100000, 10);
+  settings.followBase = clampInt(settings.followBase, 0, 100_000_000, 0);
+  settings.followGoalStart = clampInt(settings.followGoalStart, 1, 100_000_000, 10);
   settings.followGoalStep = clampInt(settings.followGoalStep, 1, 100000, 10);
   settings.likeGoalStep = clampInt(settings.likeGoalStep, 10, 10_000_000, 1000);
   try {
@@ -71,10 +73,10 @@ function updateSettings(patch = {}) {
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
   } catch (e) { console.error('não salvei as opções do overlay:', e.message); }
   if ('musicMode' in patch || 'ambientFile' in patch) music.setMode(settings.musicMode, settings.ambientFile);
-  // meta atual nunca fica abaixo da inicial nem já batida
-  if ('followGoalStart' in patch && followers.size < settings.followGoalStart) followGoal = settings.followGoalStart;
+  // mudou a base ou a meta inicial: recalcula a meta (sem festa por meta que "já estava batida")
+  if ('followGoalStart' in patch || 'followBase' in patch) followGoal = settings.followGoalStart;
   // ligou a meta com gente que já seguiu: começa da próxima meta, sem festa atrasada
-  if ('showFollowGoal' in patch && settings.showFollowGoal) while (followGoal <= followers.size) followGoal += settings.followGoalStep;
+  if (['followGoalStart', 'followBase', 'showFollowGoal'].some(k => k in patch)) while (followGoal <= followTotal()) followGoal += settings.followGoalStep;
   broadcast({ type: 'overlay:settings', settings });
   emitFollowGoal();
   if ('likeGoalStep' in patch || 'showLikeGoal' in patch) { likeGoal = 0; checkLikeGoal(); }
@@ -86,10 +88,12 @@ function clampInt(v, min, max, def) {
 
 // ---------- Meta de seguidores ----------
 // Cada follow novo (1 por pessoa por sessão) enche a barra. Bateu: festa no overlay e no Roblox, e a meta sobe.
+// A contagem é "seguidores que já tinha" (digitado no painel) + quem seguiu nesta live.
 const followers = new Set();
 let followGoal = 0;
+const followTotal = () => settings.followBase + followers.size;
 function followGoalState() {
-  return { type: 'followgoal:state', count: followers.size, goal: followGoal };
+  return { type: 'followgoal:state', count: followTotal(), live: followers.size, base: settings.followBase, goal: followGoal };
 }
 function emitFollowGoal() { broadcast(followGoalState()); }
 function onFollow(user) {
@@ -97,10 +101,10 @@ function onFollow(user) {
   followers.add(user.uniqueId);
   roblox.markFollower(user); // seguiu: prioridade na vaga da pista
   console.log(`[seguiu] ${user.uniqueId}`);
-  broadcast({ type: 'follow', user, count: followers.size, goal: followGoal });
-  if (settings.showFollowGoal && followers.size >= followGoal) {
+  broadcast({ type: 'follow', user, count: followTotal(), goal: followGoal });
+  if (settings.showFollowGoal && followTotal() >= followGoal) {
     const reached = followGoal;
-    while (followGoal <= followers.size) followGoal += settings.followGoalStep;
+    while (followGoal <= followTotal()) followGoal += settings.followGoalStep;
     broadcast({ type: 'followgoal:reached', goal: reached, next: followGoal });
     if (game?.id === 'roblox') roblox.party(`🎉 META DE ${reached} SEGUIDORES BATIDA!`);
   }
@@ -135,9 +139,11 @@ function checkLikeGoal() {
 function resetFollowGoal() {
   followers.clear();
   followGoal = settings.followGoalStart;
+  while (followGoal <= followTotal()) followGoal += settings.followGoalStep;
   emitFollowGoal();
 }
 followGoal = settings.followGoalStart;
+while (followGoal <= followTotal()) followGoal += settings.followGoalStep;
 music.mode = settings.musicMode;
 music.ambientFile = settings.ambientFile;
 
@@ -545,7 +551,7 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-18b (avaliador de outfit)`);
+  console.log(`\n  Versão:  2026-12-18c (seguidores que já tenho)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);

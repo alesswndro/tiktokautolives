@@ -205,7 +205,8 @@ function renderGoal() {
   g.querySelectorAll('.lbl').forEach(el => (el.style.display = fOn && lOn ? 'none' : ''));
   g.style.setProperty('--goal-top', GOAL_TOP[current] || '690px');
   const { count, goal } = goalState;
-  document.getElementById('goalNum').textContent = `${count}/${goal}`;
+  const n = x => Number(x).toLocaleString('pt-BR'); // seguidor conta um por um: número inteiro (1.234), sem "mil"
+  document.getElementById('goalNum').textContent = `${n(count)}/${n(goal)}`;
   // barra mostra o progresso desde a meta anterior, pra não começar cheia depois de bater
   const prev = Math.max(0, goal - (opts.followGoalStep || goal));
   const k = goal > prev ? (count - prev) / (goal - prev) : 0;

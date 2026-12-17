@@ -32,7 +32,7 @@ Instalação: [roblox/AVALIADOR.md](roblox/AVALIADOR.md). Pra testar sem interne
 
 ## Meta de seguidores
 
-Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. Vem **desligada**: liga em "O que aparece no overlay", no painel. Com ela ligada aparecem os ajustes (primeira meta e quanto ela sobe). Cada pessoa conta uma vez por sessão do programa.
+Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. Vem **desligada**: liga em "O que aparece no overlay", no painel. Com ela ligada aparecem os ajustes: **seguidores que já tenho** (a barra mostra o total do perfil, ex. `1.234/1.250`, somando quem segue durante a live), primeira meta e quanto ela sobe. Cada pessoa conta uma vez por sessão do programa; quem deixa de seguir não é descontado, então atualize o número antes de cada live.
 
 ## Meta de curtidas
 

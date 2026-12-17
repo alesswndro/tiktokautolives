@@ -190,14 +190,15 @@
 
   <section class="card" id="goalBox" style="display:none">
     <h2>Meta de seguidores</h2>
-    <div class="now" style="margin:0"><span>Nesta live</span><b id="goalNow">0 / 10 seguidores</b></div>
+    <div class="now" style="margin:0"><span>Na barra</span><b id="goalNow">0 / 10 seguidores</b></div>
+    <div class="field">Seguidores que já tenho <input id="goalBase" type="number" min="0" onchange="setOpt({ followBase: this.value })"></div>
     <div class="field">Primeira meta <input id="goalStart" type="number" min="1" onchange="setOpt({ followGoalStart: this.value })"></div>
     <div class="field">Depois sobe de <input id="goalStep" type="number" min="1" onchange="setOpt({ followGoalStep: this.value })"></div>
     <div class="btns" style="margin-top:10px">
       <button onclick="send({action:'sim:follow'})">➕ Simular follow</button>
       <button onclick="confirm('Zerar a contagem de seguidores desta live?') && send({action:'followgoal:reset'})">Zerar meta</button>
     </div>
-    <div class="hint">Bateu a meta: festa na tela e, no Roblox, todo mundo dança junto com confete.</div>
+    <div class="hint">Em "Seguidores que já tenho", coloque o número do perfil antes da live: a barra soma quem seguir durante a live (quem deixa de seguir não é descontado). Se a meta inicial for menor que isso, ela pula pra próxima acima.<br>Bateu a meta: festa na tela e, no Roblox, todo mundo dança junto com confete.</div>
   </section>
 
   <section class="card" id="likeBox" style="display:none">
@@ -332,6 +333,7 @@ function connect() {
       case 'status': renderStatus(m.status); break;
       case 'overlay:settings':
         settings = m.settings; renderMode(); if (lastMusic) renderAmbientList(lastMusic);
+        if (document.activeElement !== $('goalBase')) $('goalBase').value = settings.followBase;
         if (document.activeElement !== $('goalStart')) $('goalStart').value = settings.followGoalStart;
         if (document.activeElement !== $('goalStep')) $('goalStep').value = settings.followGoalStep;
         break;
@@ -339,7 +341,7 @@ function connect() {
       case 'likegoal:reached': log(`<span class="ok">🎉 Meta de ${m.goal} curtidas batida! Próxima: ${m.next}</span>`); break;
       case 'roblox:energy': log(`<span class="gift">${m.kind === 'star' ? '❤️' : '🔥'} ${esc(m.user.nickname)}: ${m.likes} curtidas</span>`); break;
       case 'roblox:likeking': log(`<span class="gift">❤️ ${esc(m.user.nickname)} virou REI DA CURTIDA (${m.likes} em 5 min)</span>`); break;
-      case 'followgoal:state': $('goalNow').textContent = `${m.count} / ${m.goal} seguidores`; break;
+      case 'followgoal:state': $('goalNow').textContent = `${m.count.toLocaleString('pt-BR')} / ${m.goal.toLocaleString('pt-BR')} (+${m.live} nesta live)`; break;
       case 'followgoal:reached': log(`<span class="ok">🎉 Meta de ${m.goal} seguidores batida! Próxima: ${m.next}</span>`); break;
       case 'music:state': renderMusic(m.music); break;
       case 'roblox:status':
