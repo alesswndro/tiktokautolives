@@ -23,7 +23,7 @@ Aparece uma conta (`7 × 8 = ?`) e o chat manda só o número. Os 3 primeiros a 
 
 ## Meta de seguidores
 
-Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. A primeira meta, quanto ela sobe e o botão de ligar e desligar ficam no painel. Cada pessoa conta uma vez por sessão do programa.
+Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. Vem **desligada**: liga em "O que aparece no overlay", no painel. Com ela ligada aparecem os ajustes (primeira meta e quanto ela sobe). Cada pessoa conta uma vez por sessão do programa.
 
 ## Música da live
 

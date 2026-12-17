@@ -190,7 +190,7 @@ const GOAL_TOP = { roblox: '690px', 'guess-flag': '262px', 'quick-math': '262px'
 let goalState = { count: 0, goal: 10 };
 function renderGoal() {
   const g = document.getElementById('goal');
-  g.classList.toggle('on', opts.showFollowGoal !== false && !!current);
+  g.classList.toggle('on', !!opts.showFollowGoal && !!current);
   g.style.setProperty('--goal-top', GOAL_TOP[current] || '690px');
   const { count, goal } = goalState;
   document.getElementById('goalNum').textContent = `${count}/${goal}`;
@@ -224,7 +224,7 @@ function confetti(n = 90) {
   }
 }
 function goalReached(m) {
-  if (opts.showFollowGoal === false) return;
+  if (!opts.showFollowGoal) return;
   const p = document.getElementById('party');
   document.getElementById('partyText').textContent = `${m.goal} seguidores! Próxima: ${m.next}`;
   p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
@@ -249,7 +249,7 @@ function connect() {
       goalState = m;
       renderGoal();
     } else if (m.type === 'follow') {
-      if (opts.showFollowGoal !== false) followThanks(m.user.nickname);
+      if (!!opts.showFollowGoal) followThanks(m.user.nickname);
     } else if (m.type === 'followgoal:reached') {
       goalReached(m);
     } else if (m.type === 'music:state') {

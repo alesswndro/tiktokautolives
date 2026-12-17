@@ -215,12 +215,12 @@ setInterval(() => {
   t.classList.toggle('hurry', left <= 5);
 }, 200);
 
-let goalOn = true; // com a meta ligada, o agradecimento aparece na barra da meta
+let goalOn = false; // com a meta ligada, o agradecimento aparece na barra da meta
 function connect() {
   const ws = new WebSocket(`ws://${location.host}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'overlay:settings') { document.body.classList.toggle('no-toasts', !m.settings.showToasts); goalOn = m.settings.showFollowGoal !== false; }
+    if (m.type === 'overlay:settings') { document.body.classList.toggle('no-toasts', !m.settings.showToasts); goalOn = !!m.settings.showFollowGoal; }
     if (m.type === 'math:round' && m.round) {
       const r = m.round;
       if (r.number !== lastRound) {

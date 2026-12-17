@@ -178,14 +178,14 @@
       <input type="checkbox" data-opt="showCatalog"><span class="sw"></span></label>
     <label class="toggle"><span>Avisos na tela<small>Entrou, presente, acertou, seguiu...</small></span>
       <input type="checkbox" data-opt="showToasts"><span class="sw"></span></label>
+    <label class="toggle"><span>Meta de seguidores<small>Barra na tela, agradecimento a cada follow e festa ao bater</small></span>
+      <input type="checkbox" data-opt="showFollowGoal"><span class="sw"></span></label>
     <div class="hint" id="optHint"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="goalBox" style="display:none">
     <h2>Meta de seguidores</h2>
-    <label class="toggle"><span>Mostrar a meta<small>Barra na tela + agradecimento a cada follow</small></span>
-      <input type="checkbox" data-opt="showFollowGoal"><span class="sw"></span></label>
-    <div class="now" style="margin:6px 0 0"><span>Nesta live</span><b id="goalNow">0 / 10 seguidores</b></div>
+    <div class="now" style="margin:0"><span>Nesta live</span><b id="goalNow">0 / 10 seguidores</b></div>
     <div class="field">Primeira meta <input id="goalStart" type="number" min="1" onchange="setOpt({ followGoalStart: this.value })"></div>
     <div class="field">Depois sobe de <input id="goalStep" type="number" min="1" onchange="setOpt({ followGoalStep: this.value })"></div>
     <div class="btns" style="margin-top:10px">
@@ -252,6 +252,7 @@ function renderMode() {
   $('tCat').classList.toggle('disabled', mode !== 'playlist');
   $('optHint').textContent = mode !== 'playlist' ? 'Música e catálogo só aparecem no modo Playlist.' : '';
   document.querySelectorAll('[data-opt]').forEach(el => (el.checked = settings[el.dataset.opt] !== false));
+  $('goalBox').style.display = settings.showFollowGoal ? 'block' : 'none'; // ajustes da meta só aparecem com ela ligada
 }
 
 function renderAmbientList(mu) {

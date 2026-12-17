@@ -51,7 +51,7 @@ const DEFAULT_SETTINGS = {
   showNowPlaying: true, // pílula "tocando agora" no topo (fora do modo Roblox)
   showCatalog: true, // catálogo pequeno no canto
   showToasts: true, // avisos (entrou, presente, acertou...)
-  showFollowGoal: true, // barra "META DE SEGUIDORES"
+  showFollowGoal: false, // barra "META DE SEGUIDORES" (opcional: liga no painel)
   followGoalStart: 10, // primeira meta
   followGoalStep: 10, // quanto a meta sobe depois de batida
 };
@@ -68,6 +68,8 @@ function updateSettings(patch = {}) {
   if ('musicMode' in patch || 'ambientFile' in patch) music.setMode(settings.musicMode, settings.ambientFile);
   // meta atual nunca fica abaixo da inicial nem já batida
   if ('followGoalStart' in patch && followers.size < settings.followGoalStart) followGoal = settings.followGoalStart;
+  // ligou a meta com gente que já seguiu: começa da próxima meta, sem festa atrasada
+  if ('showFollowGoal' in patch && settings.showFollowGoal) while (followGoal <= followers.size) followGoal += settings.followGoalStep;
   broadcast({ type: 'overlay:settings', settings });
   emitFollowGoal();
 }
@@ -89,7 +91,7 @@ function onFollow(user) {
   followers.add(user.uniqueId);
   console.log(`[seguiu] ${user.uniqueId}`);
   broadcast({ type: 'follow', user, count: followers.size, goal: followGoal });
-  if (followers.size >= followGoal) {
+  if (settings.showFollowGoal && followers.size >= followGoal) {
     const reached = followGoal;
     while (followGoal <= followers.size) followGoal += settings.followGoalStep;
     broadcast({ type: 'followgoal:reached', goal: reached, next: followGoal });
