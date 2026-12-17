@@ -18,6 +18,9 @@ local CONFIG = {
 	POLL_SECONDS = 1,
 	MAX_DANCERS = 16, -- vagas na pista (máximo 16: é o número de lugares da pista)
 	FREE_IDLE_MINUTES = 2, -- quem entrou só comentando sai depois desse tempo parado
+	FOLLOWER_IDLE_MINUTES = 5, -- quem segue o perfil fica mais tempo
+	SWAP_SECONDS = 45, -- pista cheia: quem comenta só toma o lugar de alguém parado há esse tempo (do mesmo nível)
+	LIKE_FIRE_SECONDS = 60, -- quanto tempo o boneco fica pegando fogo depois de 50 curtidas
 	GIFTER_IDLE_MINUTES = 10, -- quem mandou presente fica bem mais
 	DANCER_SCALE = 1.6, -- tamanho dos avatares na pista (1 = normal)
 	TOP1_CROWN = true, -- coroa 3D no TOP 1 atual do pódio (false = desliga)
@@ -512,7 +515,11 @@ local function label(text, y, h, size, color)
 	l.Size = UDim2.new(1, -40, 0, h)
 	l.Position = UDim2.new(0, 20, 0, y)
 	l.Font = Enum.Font.FredokaOne
-	l.TextSize = size
+	-- diminui sozinho se o texto não couber (nunca passa do tamanho pedido)
+	l.TextScaled = true
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = size
+	limit.Parent = l
 	l.TextColor3 = color or Color3.new(1, 1, 1)
 	l.TextStrokeTransparency = 0
 	l.TextWrapped = true
@@ -529,8 +536,9 @@ local danceNumbers = {}
 for i = 1, math.min(#FREE_DANCES, 9) do
 	table.insert(danceNumbers, tostring(i))
 end
-label("!rbx SEUNICK pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 120, 66, 54, Color3.fromRGB(47, 232, 255))
-label("🎁 Presente = LUGAR GARANTIDO" .. (CONFIG.VIP_MIN_COINS > 0 and ("  •  💎 %d+ moedas = VIP"):format(CONFIG.VIP_MIN_COINS) or "") .. (CONFIG.TOP1_CROWN and "  •  👑 TOP 1 = COROA" or ""), 190, 56, 38, Color3.fromRGB(255, 95, 162))
+label("💬 COMENTE pra entrar  •  " .. table.concat(danceNumbers, " ") .. " = trocar dança", 120, 66, 54, Color3.fromRGB(47, 232, 255))
+label("!rbx SEUNICK = seu avatar  •  💜 Seguir = prioridade  •  🎁 Presente = LUGAR GARANTIDO", 190, 56, 38, Color3.fromRGB(255, 95, 162))
+table.insert(giftLine, "❤️ 50 curtidas = 🔥")
 label(table.concat(giftLine, "  •  "), 250, 54, 44)
 local rankLabel = label("🏆 Top 3 presenteadores sobem no PÓDIO!", 308, 58, 44, GOLD) -- vira "🏆 PÓDIO: 🥇 fulano 31 • ..." 
 local countLabel = label("0 dançando", 372, 50, 40, Color3.fromRGB(200, 160, 255))
@@ -825,18 +833,23 @@ local function removeDancer(id)
 	refreshCount()
 end
 
--- Pista cheia: quem entrou só comentando sai primeiro (o mais parado).
--- Quem mandou presente só perde a vaga pra outro que também mandou.
-local function findEvictable(forVip)
+-- Nível na fila: 3 = mandou presente, 2 = segue o perfil, 1 = só comentou/curtiu
+local function levelOf(x)
+	return x.vip and 3 or x.follower and 2 or 1
+end
+
+-- Pista cheia: sai alguém de nível MENOR que o de quem quer entrar (o mais parado primeiro).
+-- Do mesmo nível, só se estiver parado há SWAP_SECONDS (presente troca com presente sem esperar).
+-- Top 3 nunca sai.
+local function findEvictable(job)
+	local level = levelOf(job)
+	local now = os.clock()
 	local candidate
 	for id, d in pairs(dancers) do
-		if not isProtected(id) and not d.vip and (not candidate or d.lastActive < candidate.lastActive) then
-			candidate = d
-		end
-	end
-	if not candidate and forVip then
-		for id, d in pairs(dancers) do
-			if not isProtected(id) and (not candidate or d.lastActive < candidate.lastActive) then
+		if not isProtected(id) and not d.onPodium then
+			local dl = levelOf(d)
+			local ok = dl < level or (dl == level and (level == 3 or now - d.lastActive >= CONFIG.SWAP_SECONDS))
+			if ok and (not candidate or dl < levelOf(candidate) or (dl == levelOf(candidate) and d.lastActive < candidate.lastActive)) then
 				candidate = d
 			end
 		end
@@ -844,12 +857,18 @@ local function findEvictable(forVip)
 	return candidate
 end
 
+local kingId = nil -- rei da curtida atual (tiktokId)
+
 local function styleName(d)
 	local r = d.onPodium
 	if r then
 		d.nameLabel.Text = RANK_ICON[r] .. " " .. d.displayName
 		d.nameLabel.TextColor3 = RANK_COLOR[r]
 		d.nameLabel.BackgroundColor3 = RANK_BG[r]
+	elseif d.id == kingId then
+		d.nameLabel.Text = "❤️ REI DA CURTIDA " .. d.displayName
+		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
+		d.nameLabel.BackgroundColor3 = Color3.fromRGB(220, 30, 70)
 	elseif CONFIG.VIP_MIN_COINS > 0 and (coinsById[d.id] or 0) >= CONFIG.VIP_MIN_COINS then
 		d.nameLabel.Text = "💎 VIP " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.fromRGB(255, 240, 255)
@@ -858,10 +877,17 @@ local function styleName(d)
 		d.nameLabel.Text = "🌹 " .. d.displayName
 		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
 		d.nameLabel.BackgroundColor3 = Color3.fromRGB(200, 40, 120)
+	elseif d.follower then
+		d.nameLabel.Text = "💜 " .. d.displayName
+		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
+		d.nameLabel.BackgroundColor3 = Color3.fromRGB(80, 30, 140)
 	else
 		d.nameLabel.Text = d.displayName
 		d.nameLabel.TextColor3 = Color3.new(1, 1, 1)
 		d.nameLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	end
+	if d.fire then
+		d.nameLabel.Text = "🔥 " .. d.nameLabel.Text -- 50 curtidas: pegando fogo
 	end
 end
 
@@ -883,7 +909,7 @@ local function setFocus(d, kind, label, seconds)
 	focusUntil = os.clock() + seconds
 end
 
-local function requestFocus(d, isGift)
+local function requestFocus(d, isGift, customLabel)
 	if not CONFIG.JOIN_FOCUS then
 		return
 	end
@@ -903,7 +929,7 @@ local function requestFocus(d, isGift)
 		while focusQueue[pos] and focusQueue[pos].isGift do
 			pos += 1
 		end
-		table.insert(focusQueue, pos, { id = d.id, isGift = true, label = "🌹 mandou presente!" })
+		table.insert(focusQueue, pos, { id = d.id, isGift = true, label = customLabel or "🌹 mandou presente!" })
 	elseif #focusQueue < CONFIG.JOIN_FOCUS_MAX_QUEUE then
 		table.insert(focusQueue, { id = d.id, label = "entrou na pista! 🕺" })
 	end
@@ -914,6 +940,10 @@ local function createDancer(job)
 	if existing then
 		if not job.robloxName or existing.robloxName == job.robloxName then
 			existing.lastActive = os.clock()
+			if job.follower and not existing.follower then
+				existing.follower = true
+				styleName(existing)
+			end
 			return existing
 		end
 		if existing.onPodium then
@@ -922,10 +952,12 @@ local function createDancer(job)
 		removeDancer(job.tiktokId) -- trocou de nick: recria com o avatar novo
 	end
 
-	-- confere a vaga antes de baixar o avatar
-	if dancerCount >= CONFIG.MAX_DANCERS and not findEvictable(job.vip) then
-		feedback({ ok = false, tiktokId = job.tiktokId, tiktokNick = job.tiktokNick, robloxName = job.robloxName, reason = "pista cheia: mande uma rosa pra garantir lugar" })
-		setStatus("🌹 Pista cheia! Mande uma rosa pra garantir seu lugar")
+	-- confere a vaga antes de baixar o avatar (curtida só entra se sobrar vaga)
+	if dancerCount >= CONFIG.MAX_DANCERS and (job.soft or not findEvictable(job)) then
+		if job.robloxName and not job.soft then
+			feedback({ ok = false, tiktokId = job.tiktokId, tiktokNick = job.tiktokNick, robloxName = job.robloxName, reason = "pista cheia: siga o perfil ou mande uma rosa pra ter prioridade" })
+			setStatus("💜 Pista cheia! Quem SEGUE tem prioridade • 🌹 rosa = lugar garantido")
+		end
 		return nil
 	end
 
@@ -959,7 +991,7 @@ local function createDancer(job)
 	end
 
 	if dancerCount >= CONFIG.MAX_DANCERS then
-		local out = findEvictable(job.vip)
+		local out = not job.soft and findEvictable(job)
 		if not out then
 			model:Destroy()
 			return nil
@@ -1012,18 +1044,19 @@ local function createDancer(job)
 		yaw = yaw,
 		lastActive = os.clock(),
 		vip = job.vip == true,
+		follower = job.follower == true,
 		onPodium = nil, -- 1/2/3 quando estiver em cima de um pódio
 	}
 	dancers[job.tiktokId] = d
 	dancerCount += 1
 	refreshCount()
 	styleName(d)
-	playDance(d, FREE_DANCES[math.random(#FREE_DANCES)]) -- começa com uma dança grátis aleatória
+	playDance(d, FREE_DANCES[job.dance or 0] or FREE_DANCES[math.random(#FREE_DANCES)]) -- dança pedida ou uma grátis aleatória
 	if job.robloxName then
 		feedback({ ok = true, tiktokId = job.tiktokId, robloxName = job.robloxName })
 		setStatus(("🕺 %s entrou na pista!"):format(displayName))
 	end
-	if not job.vip and not job.replay then
+	if not job.vip and not job.replay and not job.soft then
 		requestFocus(d, false) -- quem entrou por presente ganha o foco do presente
 	end
 	return d
@@ -1358,6 +1391,37 @@ local function hearts(d, count)
 	end
 end
 
+-- 50 curtidas: o boneco pega fogo por LIKE_FIRE_SECONDS (curtir mais renova)
+local function setFire(d)
+	d.fireUntil = os.clock() + CONFIG.LIKE_FIRE_SECONDS
+	if not (d.fire and d.fire.Parent) then
+		local hrp = d.model:FindFirstChild("HumanoidRootPart")
+		if not hrp then
+			return
+		end
+		local f = Instance.new("Fire")
+		f.Size = 6
+		f.Heat = 8
+		f.Color = Color3.fromRGB(255, 120, 30)
+		f.SecondaryColor = Color3.fromRGB(255, 220, 90)
+		f.Parent = hrp
+		d.fire = f
+	end
+	styleName(d)
+end
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for _, d in pairs(dancers) do
+			if d.fire and os.clock() > (d.fireUntil or 0) then
+				d.fire:Destroy()
+				d.fire = nil
+				styleName(d)
+			end
+		end
+	end
+end)
+
 local partyToken = 0
 local function startParty(ev)
 	partyToken += 1
@@ -1413,7 +1477,7 @@ task.spawn(function()
 			first.crown = buildCrown(first)
 		end
 		for id, d in pairs(dancers) do
-			local limit = (d.vip and CONFIG.GIFTER_IDLE_MINUTES or CONFIG.FREE_IDLE_MINUTES) * 60
+			local limit = (d.vip and CONFIG.GIFTER_IDLE_MINUTES or d.follower and CONFIG.FOLLOWER_IDLE_MINUTES or CONFIG.FREE_IDLE_MINUTES) * 60
 			if not isProtected(id) and not d.onPodium and now - d.lastActive > limit then
 				removeDancer(id)
 			end
@@ -1427,7 +1491,7 @@ end)
 local function handleEvent(ev, replay)
 	local d = dancers[ev.tiktokId]
 	if ev.type == "join" then
-		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, replay = replay })
+		enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, follower = ev.follower, replay = replay })
 	elseif ev.type == "top" then
 		pendingTop = ev.top or {} -- ranking vale até no replay (é o estado atual)
 	elseif ev.type == "music" then
@@ -1452,6 +1516,60 @@ local function handleEvent(ev, replay)
 		pendingTop = {}
 	elseif replay then
 		return -- ao reconectar, só recria quem estava na pista (não repete presentes antigos)
+	elseif ev.type == "chat" then
+		-- comentou: entra na pista (ou continua nela) e, se mandou número, troca a dança
+		if d then
+			d.lastActive = os.clock()
+			if ev.follower and not d.follower then
+				d.follower = true
+				styleName(d)
+			end
+			local dance = ev.dance and FREE_DANCES[ev.dance]
+			if dance then
+				task.spawn(playDance, d, dance)
+			end
+		else
+			enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, follower = ev.follower, dance = ev.dance })
+		end
+	elseif ev.type == "follower" then
+		if d and not d.follower then
+			d.follower = true
+			styleName(d)
+		end
+	elseif ev.type == "energy" then
+		local function apply(target)
+			target.lastActive = os.clock()
+			setFire(target)
+			if ev.kind == "star" then
+				setStatus(("❤️ %s mandou %d curtidas!"):format(target.displayName, ev.likes or 0))
+				requestFocus(target, true, ("❤️ %d curtidas!"):format(ev.likes or 0))
+			else
+				setStatus(("🔥 %s tá pegando fogo! (%d curtidas)"):format(target.displayName, ev.likes or 0))
+			end
+		end
+		if d then
+			apply(d)
+		else
+			enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, follower = ev.follower, after = apply })
+		end
+	elseif ev.type == "likeking" then
+		local old = kingId and dancers[kingId]
+		kingId = ev.tiktokId
+		if old then
+			styleName(old)
+		end
+		if kingId then
+			local function crown(target)
+				styleName(target)
+				setStatus(("❤️ %s é o REI DA CURTIDA!"):format(target.displayName))
+				requestFocus(target, true, "❤️ novo REI DA CURTIDA!")
+			end
+			if d then
+				crown(d)
+			else
+				enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, follower = ev.follower, after = crown })
+			end
+		end
 	elseif ev.type == "dance" and d then
 		-- chat digitou 1, 2, 3...: troca pra essa dança grátis
 		d.lastActive = os.clock()
@@ -1468,15 +1586,22 @@ local function handleEvent(ev, replay)
 			enqueueJoin({
 				tiktokId = ev.tiktokId,
 				tiktokNick = ev.tiktokNick,
+				robloxName = ev.robloxName,
+				follower = ev.follower,
 				vip = true,
 				after = function(newD)
 					applyGift(newD, ev)
 				end,
 			})
 		end
-	elseif ev.type == "like" and d then
-		d.lastActive = os.clock()
-		hearts(d, ev.count or 1)
+	elseif ev.type == "like" then
+		if d then
+			d.lastActive = os.clock()
+			hearts(d, ev.count or 1)
+		else
+			-- curtiu sem estar na pista: entra se sobrar vaga (não tira ninguém)
+			enqueueJoin({ tiktokId = ev.tiktokId, tiktokNick = ev.tiktokNick, robloxName = ev.robloxName, follower = ev.follower, soft = true })
+		end
 	elseif ev.type == "party" then
 		startParty(ev)
 	end
@@ -1511,13 +1636,13 @@ local lastSeq = 0
 local boot = nil
 local failures = 0
 while true do
-	local url = ("%s/roblox/events?since=%d&key=%s"):format(CONFIG.SERVER_URL, lastSeq, HttpService:UrlEncode(CONFIG.KEY))
+	local url = ("%s/roblox/events?since=%d&dancers=%d&key=%s"):format(CONFIG.SERVER_URL, lastSeq, dancerCount, HttpService:UrlEncode(CONFIG.KEY))
 	local ok, res = pcall(HttpService.GetAsync, HttpService, url, true)
 	if ok then
 		local okJson, data = pcall(HttpService.JSONDecode, HttpService, res)
 		if okJson and type(data) == "table" then
 			if failures > 0 or boot == nil then
-				setStatus(data.inactive and "Selecione 'Pista 3D (Roblox)' no painel" or "Digite !rbx SEUNICK no chat!")
+				setStatus(data.inactive and "Selecione 'Pista 3D (Roblox)' no painel" or "Comente pra entrar na pista!")
 			end
 			failures = 0
 			if boot ~= nil and data.boot ~= boot then

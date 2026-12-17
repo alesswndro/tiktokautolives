@@ -53,6 +53,8 @@ function connect() {
     else if (m.type === 'music:canrequest') toast(`🎵 ${m.user.nickname} já pode pedir música! (!musica NÚMERO)`, 'gift');
     else if (m.type === 'roblox:gift') toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}!`, 'gift');
     else if (m.type === 'music:changed') toast(`🎵 Votação: ${m.user.nickname} pulou a música!`, 'gift');
+    else if (m.type === 'roblox:energy') toast(m.kind === 'star' ? `❤️ ${m.user.nickname}: ${m.likes} curtidas!` : `🔥 ${m.user.nickname} tá pegando fogo! (${m.likes} curtidas)`, 'gift');
+    else if (m.type === 'roblox:likeking') toast(`❤️ ${m.user.nickname} é o REI DA CURTIDA!`, 'gift');
     else if (m.type === 'follow') !goalOn && toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
   };
   ws.onclose = () => setTimeout(connect, 2000);

@@ -55,7 +55,7 @@ No LIVE Studio/OBS, capture só a área do jogo em pé e estique pra tela toda.
 
 ## Como a pista funciona
 
-- **Entrar:** a pessoa digita `!rbx SeuNick` no chat e o avatar entra (12 vagas, `MAX_DANCERS`).
+- **Entrar:** qualquer comentário coloca a pessoa na pista com avatar padrão. Com `!rbx SeuNick` entra com o avatar dela (16 vagas, `MAX_DANCERS`). Quem segue o perfil tem prioridade (`FOLLOWER_IDLE_MINUTES`, `SWAP_SECONDS`).
 - **Quem entrou só comentando** sai depois de 2 minutos sem interagir. Com a pista cheia, novos comentários esperam vaga.
 - **Quem manda presente** tem **lugar garantido**: entra mesmo com a pista cheia (sai quem entrou de graça há mais tempo parado), ganha 🌹 e destaque rosa no nome, e fica 10 minutos.
 

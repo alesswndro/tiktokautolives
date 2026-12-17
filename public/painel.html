@@ -152,6 +152,8 @@
       <button onclick="send({action:'sim:gift',giftName:'Presente de teste (99)',diamonds:99})">🏆 99</button>
       <button onclick="send({action:'sim:gift',giftName:'Leão',diamonds:100})">⭐ 100</button>
     </div>
+    <h3>Curtidas como "Você (teste)"</h3>
+    <div class="btns"><button onclick="send({action:'sim:like'})">❤️ +10 curtidas</button></div>
     <input type="text" id="msg" style="width:100%;margin-top:10px" placeholder="Mandar mensagem como espectador (Enter)"
       onkeydown="if(event.key==='Enter'){send({action:'sim:chat',text:msg.value});msg.value=''}">
   </section>
@@ -180,6 +182,8 @@
       <input type="checkbox" data-opt="showToasts"><span class="sw"></span></label>
     <label class="toggle"><span>Meta de seguidores<small>Barra na tela, agradecimento a cada follow e festa ao bater</small></span>
       <input type="checkbox" data-opt="showFollowGoal"><span class="sw"></span></label>
+    <label class="toggle"><span>Meta de curtidas<small>Barra com o total de curtidas da live e festa ao bater</small></span>
+      <input type="checkbox" data-opt="showLikeGoal"><span class="sw"></span></label>
     <div class="hint" id="optHint"></div>
   </section>
 
@@ -193,6 +197,13 @@
       <button onclick="confirm('Zerar a contagem de seguidores desta live?') && send({action:'followgoal:reset'})">Zerar meta</button>
     </div>
     <div class="hint">Bateu a meta: festa na tela e, no Roblox, todo mundo dança junto com confete.</div>
+  </section>
+
+  <section class="card" id="likeBox" style="display:none">
+    <h2>Meta de curtidas</h2>
+    <div class="now" style="margin:0"><span>Curtidas da live</span><b id="likeNow">0 / 1000</b></div>
+    <div class="field">Meta a cada <input id="likeStep" type="number" min="10" step="100" style="width:100px" onchange="setOpt({ likeGoalStep: this.value })"></div>
+    <div class="hint">Bateu: festa na tela e, no Roblox, todo mundo dança junto com confete. A próxima meta é o próximo múltiplo.</div>
   </section>
 
   <section class="card">
@@ -253,6 +264,8 @@ function renderMode() {
   $('optHint').textContent = mode !== 'playlist' ? 'Música e catálogo só aparecem no modo Playlist.' : '';
   document.querySelectorAll('[data-opt]').forEach(el => (el.checked = settings[el.dataset.opt] !== false));
   $('goalBox').style.display = settings.showFollowGoal ? 'block' : 'none'; // ajustes da meta só aparecem com ela ligada
+  $('likeBox').style.display = settings.showLikeGoal ? 'block' : 'none';
+  if (document.activeElement !== $('likeStep')) $('likeStep').value = settings.likeGoalStep;
 }
 
 function renderAmbientList(mu) {
@@ -307,6 +320,10 @@ function connect() {
         if (document.activeElement !== $('goalStart')) $('goalStart').value = settings.followGoalStart;
         if (document.activeElement !== $('goalStep')) $('goalStep').value = settings.followGoalStep;
         break;
+      case 'likegoal:state': $('likeNow').textContent = `${m.total} / ${m.goal}`; break;
+      case 'likegoal:reached': log(`<span class="ok">🎉 Meta de ${m.goal} curtidas batida! Próxima: ${m.next}</span>`); break;
+      case 'roblox:energy': log(`<span class="gift">${m.kind === 'star' ? '❤️' : '🔥'} ${esc(m.user.nickname)}: ${m.likes} curtidas</span>`); break;
+      case 'roblox:likeking': log(`<span class="gift">❤️ ${esc(m.user.nickname)} virou REI DA CURTIDA (${m.likes} em 5 min)</span>`); break;
       case 'followgoal:state': $('goalNow').textContent = `${m.count} / ${m.goal} seguidores`; break;
       case 'followgoal:reached': log(`<span class="ok">🎉 Meta de ${m.goal} seguidores batida! Próxima: ${m.next}</span>`); break;
       case 'music:state': renderMusic(m.music); break;

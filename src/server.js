@@ -54,6 +54,8 @@ const DEFAULT_SETTINGS = {
   showFollowGoal: false, // barra "META DE SEGUIDORES" (opcional: liga no painel)
   followGoalStart: 10, // primeira meta
   followGoalStep: 10, // quanto a meta sobe depois de batida
+  showLikeGoal: false, // barra "META DE CURTIDAS" (opcional: liga no painel)
+  likeGoalStep: 1000, // meta de curtidas: de quantas em quantas
 };
 let settings = { ...DEFAULT_SETTINGS };
 try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch { /* primeira vez */ }
@@ -61,6 +63,7 @@ function updateSettings(patch = {}) {
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in patch) settings[k] = patch[k];
   settings.followGoalStart = clampInt(settings.followGoalStart, 1, 100000, 10);
   settings.followGoalStep = clampInt(settings.followGoalStep, 1, 100000, 10);
+  settings.likeGoalStep = clampInt(settings.likeGoalStep, 10, 10_000_000, 1000);
   try {
     fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
@@ -72,6 +75,7 @@ function updateSettings(patch = {}) {
   if ('showFollowGoal' in patch && settings.showFollowGoal) while (followGoal <= followers.size) followGoal += settings.followGoalStep;
   broadcast({ type: 'overlay:settings', settings });
   emitFollowGoal();
+  if ('likeGoalStep' in patch || 'showLikeGoal' in patch) { likeGoal = 0; checkLikeGoal(); }
 }
 function clampInt(v, min, max, def) {
   const n = Math.round(Number(v));
@@ -89,6 +93,7 @@ function emitFollowGoal() { broadcast(followGoalState()); }
 function onFollow(user) {
   if (followers.has(user.uniqueId)) return; // o TikTok às vezes manda o mesmo follow duas vezes
   followers.add(user.uniqueId);
+  roblox.markFollower(user); // seguiu: prioridade na vaga da pista
   console.log(`[seguiu] ${user.uniqueId}`);
   broadcast({ type: 'follow', user, count: followers.size, goal: followGoal });
   if (settings.showFollowGoal && followers.size >= followGoal) {
@@ -99,6 +104,32 @@ function onFollow(user) {
   }
   emitFollowGoal();
 }
+// ---------- Meta de curtidas ----------
+// Usa o total de curtidas da live (o mesmo do painel). A meta é o próximo múltiplo do passo.
+let likeGoal = 0;
+function likeGoalState() {
+  return { type: 'likegoal:state', total: status.likes, goal: likeGoal, step: settings.likeGoalStep };
+}
+let lastLikeBroadcast = 0;
+function checkLikeGoal() {
+  const step = settings.likeGoalStep;
+  const nextGoal = (Math.floor(status.likes / step) + 1) * step;
+  if (!likeGoal) likeGoal = nextGoal; // primeira vez: sem festa pelo que já tinha
+  if (status.likes >= likeGoal) {
+    const reached = likeGoal;
+    likeGoal = nextGoal;
+    if (settings.showLikeGoal) {
+      broadcast({ type: 'likegoal:reached', goal: reached, next: likeGoal });
+      if (game?.id === 'roblox') roblox.party(`🎉 META DE ${reached} CURTIDAS BATIDA!`);
+    }
+  }
+  // no máximo 4 atualizações por segundo (curtida chega em rajada)
+  if (Date.now() - lastLikeBroadcast > 250) {
+    lastLikeBroadcast = Date.now();
+    broadcast(likeGoalState());
+  }
+}
+
 function resetFollowGoal() {
   followers.clear();
   followGoal = settings.followGoalStart;
@@ -180,16 +211,19 @@ function onGift(user, giftName, diamonds, count, giftId = null) {
 
 function onLike(user, count) {
   game?.handleLike?.(user, count);
+  checkLikeGoal();
 }
 
 // A lib do TikTok mudou os nomes dos campos na versão 2.6 (protocolo "v3").
 // Estas funções aceitam os dois formatos, pra funcionar com qualquer versão.
-function toUser(u = {}) {
+// d = a mensagem inteira (o TikTok diz se a pessoa já segue o perfil, em lugares diferentes por versão)
+function toUser(u = {}, d = {}) {
   const uniqueId = u.uniqueId || u.displayId || u.username || u.id || 'anon';
   return {
     uniqueId,
     nickname: u.nickname || uniqueId,
     avatar: u.profilePicture?.url?.[0] || u.profilePicture?.urls?.[0] || u.avatarThumb?.urlList?.[0] || null,
+    isFollower: d.userIdentity?.isFollowerOfAnchor === true || Number(u.followInfo?.followStatus) >= 1 || Number(u.followRole) >= 1,
   };
 }
 const chatText = d => d.comment ?? d.content ?? '';
@@ -253,7 +287,7 @@ async function connectTikTok(username) {
   });
 
   connection.on(WebcastEvent.CHAT, d => {
-    const user = toUser(d.user);
+    const user = toUser(d.user, d);
     const text = chatText(d);
     console.log(`[chat] ${user.uniqueId}: ${text}`);
     onChat(user, text);
@@ -263,11 +297,11 @@ async function connectTikTok(username) {
     // Presentes em sequência (tipo 1) só contam quando a sequência termina
     if (g.type === 1 && !d.repeatEnd) return;
     console.log(`[presente] ${toUser(d.user).uniqueId}: ${d.repeatCount || 1}x ${g.name} (${g.diamonds} moedas, ID ${g.id})`);
-    onGift(toUser(d.user), g.name, g.diamonds, d.repeatCount || 1, g.id);
+    onGift(toUser(d.user, d), g.name, g.diamonds, d.repeatCount || 1, g.id);
   });
   connection.on(WebcastEvent.LIKE, d => {
     setStatus({ likes: num(d.totalLikeCount, d.total) ?? status.likes });
-    onLike(toUser(d.user), num(d.likeCount, d.count) || 1);
+    onLike(toUser(d.user, d), num(d.likeCount, d.count) || 1);
   });
   connection.on(WebcastEvent.ROOM_USER, d => setStatus({ viewers: num(d.viewerCount, d.total) ?? status.viewers }));
   connection.on(WebcastEvent.FOLLOW, d => onFollow(toUser(d.user)));
@@ -334,7 +368,11 @@ function simTick() {
     return onGift(user, giftName, diamonds, 1);
   }
   if (r < 0.08) return onFollow(user);
-  if (r < 0.2) return onLike(user, 1 + Math.floor(Math.random() * 5));
+  if (r < 0.2) {
+    const n = 1 + Math.floor(Math.random() * 15);
+    status.likes += n; // simulador: soma no total da live, como o TikTok faz
+    return onLike(user, n);
+  }
   if (game?.id === 'guess-flag') {
     const correct = game.round && Math.random() < 0.25 ? game.round.name : null;
     return onChat(user, correct || pick(FAKE_WRONG));
@@ -379,6 +417,7 @@ function handleCommand(cmd) {
     case 'sim:start': return startSimulator();
     case 'sim:stop': return stopSimulator();
     case 'sim:chat': return onChat(TEST_USER, String(cmd.text || ''));
+    case 'sim:like': status.likes += 10; return onLike(TEST_USER, 10);
     case 'sim:gift': return onGift(TEST_USER, cmd.giftName || 'Rose', Number(cmd.diamonds) || 1, 1);
     case 'music:next': return music.next();
     case 'sound:test': return broadcast({ type: 'sound:test' });
@@ -415,7 +454,7 @@ function handleRobloxApi(req, res, url) {
   if (url.searchParams.get('key') !== robloxKey) return sendJson(res, 403, { error: 'chave inválida' });
   if (url.pathname === '/roblox/events' && req.method === 'GET') {
     if (game?.id !== 'roblox') return sendJson(res, 200, { boot: roblox.boot, last: roblox.seq, events: [], inactive: true });
-    return sendJson(res, 200, roblox.poll(Number(url.searchParams.get('since')) || 0));
+    return sendJson(res, 200, roblox.poll(Number(url.searchParams.get('since')) || 0, Number(url.searchParams.get('dancers'))));
   }
   if (url.pathname === '/roblox/feedback' && req.method === 'POST') {
     let body = '';
@@ -473,6 +512,7 @@ wss.on('connection', ws => {
   ws.send(JSON.stringify({ type: 'status', status }));
   ws.send(JSON.stringify({ type: 'overlay:settings', settings }));
   ws.send(JSON.stringify(followGoalState()));
+  ws.send(JSON.stringify(likeGoalState()));
   ws.send(JSON.stringify({ type: 'leaderboard', top: leaderboard.top(5) }));
   ws.send(JSON.stringify({ type: 'music:state', music: music.publicState() }));
   for (const msg of game?.snapshot?.() ?? []) ws.send(JSON.stringify(msg));
@@ -483,7 +523,7 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-17b (meta de seguidores + conta rápida)`);
+  console.log(`\n  Versão:  2026-12-18 (entrada por comentário + iscas de curtida)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);

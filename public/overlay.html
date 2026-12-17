@@ -40,19 +40,23 @@
   .mini.pulse { animation: pulse .5s ease-in-out 6; }
   @keyframes pulse { 50% { background: #ffd23f66; } }
   /* Meta de seguidores: barra fina abaixo da placa (Roblox) ou do título (bandeira) */
-  .goal { position: absolute; left: 50%; top: var(--goal-top, 690px); transform: translateX(-50%); z-index: 15; width: 600px; display: none;
+  .goal { position: absolute; left: 50%; top: var(--goal-top, 690px); transform: translateX(-50%); z-index: 15; width: 600px; display: none; gap: 10px;
           font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 700; color: #fff; }
-  .goal.on { display: block; }
+  .goal.on { display: flex; }
+  .goal .row { flex: 1; min-width: 0; display: none; }
+  .goal .row.on { display: block; }
+  .goal.two .txt { font-size: 23px; gap: 6px; }
+  .goal .likes .fill { background: linear-gradient(90deg, #ff3d6e, #ffb020); }
   .goal .bar { position: relative; height: 58px; border-radius: 30px; background: #000000b3; border: 4px solid #ffffff59; overflow: hidden;
                box-shadow: 0 6px 18px #0008; }
-  .goal .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #8b5cf6, #ff3d8d); transition: width .8s cubic-bezier(.3,1.4,.5,1); }
+  .goal .fill { position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; background: linear-gradient(90deg, #8b5cf6, #ff3d8d); transition: width .8s cubic-bezier(.3,1.4,.5,1); }
   .goal .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff55, transparent);
                        transform: translateX(-100%); animation: shine 2.6s ease-in-out infinite; }
   @keyframes shine { 60%, 100% { transform: translateX(100%); } }
   .goal .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 28px; white-space: nowrap;
                -webkit-text-stroke: 5px #2a1458; paint-order: stroke fill; }
   .goal .txt b { color: #ffe066; }
-  .goal.bump .bar { animation: bump .6s cubic-bezier(.3,1.8,.5,1); }
+  .goal .row.bump .bar { animation: bump .6s cubic-bezier(.3,1.8,.5,1); }
   @keyframes bump { 30% { transform: scale(1.08); border-color: #fff; } }
   .goal .thanks { position: absolute; top: 66px; left: 0; right: 0; text-align: center; font-size: 30px; opacity: 0;
                   -webkit-text-stroke: 6px #2a1458; paint-order: stroke fill; transition: opacity .3s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -77,7 +81,8 @@
 <div class="now" id="now"><span class="bars"><i></i><i></i><i></i></span><span id="nowText"></span></div>
 <audio id="audio"></audio>
 <div class="goal" id="goal">
-  <div class="bar"><div class="fill" id="goalFill"></div><div class="txt">💜 META: <b id="goalNum">0/10</b> SEGUIDORES</div></div>
+  <div class="row" id="followRow"><div class="bar"><div class="fill" id="goalFill"></div><div class="txt"><span class="lbl">💜 META:</span> <b id="goalNum">0/10</b> SEGUIDORES</div></div></div>
+  <div class="row likes" id="likeRow"><div class="bar"><div class="fill" id="likeFill"></div><div class="txt"><span class="lbl">❤️ META:</span> <b id="likeNum">0/1000</b> CURTIDAS</div></div></div>
   <div class="thanks" id="goalThanks"></div>
 </div>
 <div class="party" id="party"><div class="big">🎉 META BATIDA! 🎉</div><div class="small" id="partyText"></div></div>
@@ -188,9 +193,16 @@ function applyMusic(m) {
 // posição da barra em cada jogo (pra não cobrir o que importa)
 const GOAL_TOP = { roblox: '690px', 'guess-flag': '262px', 'quick-math': '262px' };
 let goalState = { count: 0, goal: 10 };
+let likeState = { total: 0, goal: 1000, step: 1000 };
+const fmt = n => n >= 10000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0).replace('.', ',') + ' mil' : String(n);
 function renderGoal() {
   const g = document.getElementById('goal');
-  g.classList.toggle('on', !!opts.showFollowGoal && !!current);
+  const fOn = !!opts.showFollowGoal, lOn = !!opts.showLikeGoal;
+  g.classList.toggle('on', (fOn || lOn) && !!current);
+  g.classList.toggle('two', fOn && lOn); // as duas: lado a lado, texto menor
+  document.getElementById('followRow').classList.toggle('on', fOn);
+  document.getElementById('likeRow').classList.toggle('on', lOn);
+  g.querySelectorAll('.lbl').forEach(el => (el.style.display = fOn && lOn ? 'none' : ''));
   g.style.setProperty('--goal-top', GOAL_TOP[current] || '690px');
   const { count, goal } = goalState;
   document.getElementById('goalNum').textContent = `${count}/${goal}`;
@@ -198,10 +210,14 @@ function renderGoal() {
   const prev = Math.max(0, goal - (opts.followGoalStep || goal));
   const k = goal > prev ? (count - prev) / (goal - prev) : 0;
   document.getElementById('goalFill').style.width = Math.max(0, Math.min(1, k)) * 100 + '%';
+  const { total, goal: lg, step } = likeState;
+  document.getElementById('likeNum').textContent = `${fmt(total)}/${fmt(lg)}`;
+  const lk = step ? (total - (lg - step)) / step : 0;
+  document.getElementById('likeFill').style.width = Math.max(0, Math.min(1, lk)) * 100 + '%';
 }
 let thanksTimer = null;
 function followThanks(nick) {
-  const g = document.getElementById('goal'), t = document.getElementById('goalThanks');
+  const g = document.getElementById('followRow'), t = document.getElementById('goalThanks');
   g.classList.remove('bump'); void g.offsetWidth; g.classList.add('bump');
   t.textContent = `valeu por seguir, ${nick}! 💜`;
   t.classList.add('on');
@@ -223,10 +239,9 @@ function confetti(n = 90) {
     setTimeout(() => c.remove(), 5000);
   }
 }
-function goalReached(m) {
-  if (!opts.showFollowGoal) return;
+function goalReached(m, what = 'seguidores') {
   const p = document.getElementById('party');
-  document.getElementById('partyText').textContent = `${m.goal} seguidores! Próxima: ${m.next}`;
+  document.getElementById('partyText').textContent = `${fmt(m.goal)} ${what}! Próxima: ${fmt(m.next)}`;
   p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
   confetti();
   setTimeout(confetti, 1500);
@@ -251,7 +266,14 @@ function connect() {
     } else if (m.type === 'follow') {
       if (!!opts.showFollowGoal) followThanks(m.user.nickname);
     } else if (m.type === 'followgoal:reached') {
-      goalReached(m);
+      if (opts.showFollowGoal) goalReached(m);
+    } else if (m.type === 'likegoal:state') {
+      likeState = m;
+      renderGoal();
+    } else if (m.type === 'likegoal:reached') {
+      if (opts.showLikeGoal) goalReached(m, 'curtidas');
+      const r = document.getElementById('likeRow');
+      r.classList.remove('bump'); void r.offsetWidth; r.classList.add('bump');
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
     } else if ((m.type === 'roblox:top' && m.newFirst) || m.type === 'sound:test') {

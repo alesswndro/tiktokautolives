@@ -7,10 +7,12 @@ Programa local que transforma sua live do TikTok em um jogo interativo: o chat j
 Troque o jogo ativo pelo painel. O overlay troca junto, sem mexer no LIVE Studio/OBS.
 
 ### Pista 3D (Roblox) (padrão)
-Avatares 3D reais do Roblox, num cenário de balada montado automaticamente no Roblox Studio.
-- `!rbx SeuNickDoRoblox` no chat: entra na pista com o seu avatar
-- `1`, `2`, `3`: troca a dança · presentes: dança especial (emotes configuráveis), coroa (10+), SUPERSTAR no palco (100+)
-- Quem manda presente sem ter mandado o nick entra com avatar padrão
+Avatares 3D reais do Roblox, num cenário de baile montado automaticamente no Roblox Studio.
+- **Comentou, entrou:** qualquer comentário coloca a pessoa na pista com avatar padrão e o nick do TikTok
+- `!rbx SeuNickDoRoblox`: troca pro avatar do Roblox da pessoa
+- `1`, `2`, `3`, `4`: troca a dança · 🌹 rosa: Passinho do Jamal · top 3 em moedas sobe no pódio
+- **Fila:** presente > quem segue o perfil (💜) > quem só comentou. Pista cheia: sai o mais parado de nível menor. Do mesmo nível, só quem está parado há 45s. Quem segue fica 5 min parado antes de sair (quem só comentou, 2 min). O TikTok avisa no comentário se a pessoa já segue.
+- **Curtidas:** quem curte e não está na pista entra se sobrar vaga. A cada 50 curtidas o boneco pega fogo por 1 min (🔥). A cada 150, a câmera foca nele. Quem mais curtiu nos últimos 5 minutos (mínimo 20) vira ❤️ REI DA CURTIDA, com câmera quando o título muda de dono.
 
 Instalação passo a passo: [roblox/COMO-INSTALAR.md](roblox/COMO-INSTALAR.md)
 
@@ -24,6 +26,10 @@ Aparece uma conta (`7 × 8 = ?`) e o chat manda só o número. Os 3 primeiros a 
 ## Meta de seguidores
 
 Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. Vem **desligada**: liga em "O que aparece no overlay", no painel. Com ela ligada aparecem os ajustes (primeira meta e quanto ela sobe). Cada pessoa conta uma vez por sessão do programa.
+
+## Meta de curtidas
+
+Opcional, como a de seguidores (liga em "O que aparece no overlay"). Usa o total de curtidas da live. A meta é o próximo múltiplo do valor escolhido (padrão: a cada 1000). Bateu: festa na tela e no Roblox. Com as duas metas ligadas, as barras ficam lado a lado.
 
 ## Música da live
 
