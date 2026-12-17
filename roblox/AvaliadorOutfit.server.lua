@@ -150,15 +150,23 @@ local platformYaw = 0
 Lighting.ClockTime = 14
 Lighting.GeographicLatitude = 20
 Lighting.Brightness = 2
-Lighting.Ambient = Color3.fromRGB(140, 142, 148)
-Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 158)
+Lighting.Ambient = Color3.fromRGB(170, 170, 172)
+Lighting.OutdoorAmbient = Color3.fromRGB(175, 175, 178)
 Lighting.FogEnd = 100000
 Lighting.GlobalShadows = true
 pcall(function()
-	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentDiffuseScale = 0 -- sem tom azul do céu na parede
 	Lighting.EnvironmentSpecularScale = 0.3
 	Lighting.ShadowSoftness = 0.4
 end)
+-- o Baseplate novo vem com "Atmosphere" (névoa azulada): deixava a parede azul-acinzentada
+for _, a in ipairs(Lighting:GetChildren()) do
+	if a:IsA("Atmosphere") then
+		a.Density = 0
+		a.Haze = 0
+		a.Glare = 0
+	end
+end
 for _, fx in ipairs(Lighting:GetChildren()) do
 	if fx:IsA("BloomEffect") or fx:IsA("SunRaysEffect") or fx:IsA("DepthOfFieldEffect") then
 		fx.Enabled = false

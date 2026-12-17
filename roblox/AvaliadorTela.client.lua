@@ -47,6 +47,9 @@ task.spawn(function()
 	for _ = 1, 20 do
 		local ok = pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+			pcall(function()
+				StarterGui:SetCore("TopbarEnabled", false) -- botões do Roblox no canto de cima (nem sempre o Roblox deixa)
+			end)
 		end)
 		if ok then
 			break
@@ -87,6 +90,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AvaliadorTela"
 gui.IgnoreGuiInset = true
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- texto dentro dos cartões sempre por cima do cartão
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local function corner(parent, scale)
@@ -252,7 +256,8 @@ for i = 1, 5 do
 end
 
 -- avisos (HTTP desligado, programa fechado...)
-local statusLabel = label(gui, 0.06, 0.45, 0.88, 0.04, Color3.fromRGB(220, 38, 38))
+-- fica na coluna do avatar, sem cobrir as peças
+local statusLabel = label(gui, 0.04, 0.46, 0.44, 0.06, Color3.fromRGB(220, 38, 38))
 
 ----------------------------------------------------------------------------------
 -- DADOS
