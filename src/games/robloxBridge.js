@@ -49,8 +49,10 @@ export class RobloxBridgeGame {
 
   // Música atual + votos do !pular, pra placa do Roblox
   setMusic(m) {
+    // ambiente/desligada: a placa não mostra música nem !pular
+    const show = (m.mode ?? 'playlist') === 'playlist';
     this.music = {
-      title: m.current?.title ?? null,
+      title: show ? m.current?.title ?? null : null,
       num: m.current?.num ?? null,
       requestedBy: m.current?.requestedBy ?? null,
       votes: m.votes ?? 0,

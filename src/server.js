@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
-import { DanceFloorGame } from './games/danceFloor.js';
 import { RobloxBridgeGame } from './games/robloxBridge.js';
 import crypto from 'node:crypto';
 import { Leaderboard } from './leaderboard.js';
@@ -43,6 +42,29 @@ const music = new MusicPlayer({
   },
 });
 
+// ---------- O que aparece no overlay (painel -> overlay), salvo em data/overlay.json ----------
+const SETTINGS_FILE = path.join(__dirname, '..', 'data', 'overlay.json');
+const DEFAULT_SETTINGS = {
+  musicMode: 'playlist', // playlist | ambient | off
+  ambientFile: null, // música ambiente (null = a 1ª do catálogo)
+  showNowPlaying: true, // pílula "tocando agora" no topo (fora do modo Roblox)
+  showCatalog: true, // catálogo pequeno no canto
+  showToasts: true, // avisos (entrou, presente, acertou...)
+};
+let settings = { ...DEFAULT_SETTINGS };
+try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch { /* primeira vez */ }
+function updateSettings(patch = {}) {
+  for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in patch) settings[k] = patch[k];
+  try {
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
+  } catch (e) { console.error('não salvei as opções do overlay:', e.message); }
+  if ('musicMode' in patch || 'ambientFile' in patch) music.setMode(settings.musicMode, settings.ambientFile);
+  broadcast({ type: 'overlay:settings', settings });
+}
+music.mode = settings.musicMode;
+music.ambientFile = settings.ambientFile;
+
 // ---------- Jogos ----------
 const games = {};
 function register(game) {
@@ -56,10 +78,6 @@ register(new GuessFlagGame({
     broadcast(evt);
     if (evt.type === 'round:end') broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
   },
-}));
-register(new DanceFloorGame({
-  maxDancers: Number(process.env.MAX_DANCERS) || 40,
-  onState: broadcast,
 }));
 
 // Chave que o jogo do Roblox precisa mandar (protege a URL se você usar túnel público)
@@ -314,6 +332,7 @@ function handleCommand(cmd) {
     case 'music:skipvotes': return music.setSkipVotes(cmd.value);
     case 'music:requestcost': return music.setRequestCost(cmd.value);
     case 'music:showcatalog': return music.showCatalog(true);
+    case 'overlay:settings': return updateSettings(cmd.settings);
     case 'leaderboard:reset':
       leaderboard.reset();
       roblox.resetRanking();
@@ -391,6 +410,7 @@ const wss = new WebSocketServer({ server });
 wss.on('connection', ws => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'status', status }));
+  ws.send(JSON.stringify({ type: 'overlay:settings', settings }));
   ws.send(JSON.stringify({ type: 'leaderboard', top: leaderboard.top(5) }));
   ws.send(JSON.stringify({ type: 'music:state', music: music.publicState() }));
   for (const msg of game?.snapshot?.() ?? []) ws.send(JSON.stringify(msg));
@@ -401,12 +421,12 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-16 (chat TikTok 2.6)`);
+  console.log(`\n  Versão:  2026-12-17 (painel novo)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);
   // modo automático: o jogo escolhido já começa rodando
   music.start();
   roblox.setMusic(music.publicState());
-  if (process.env.AUTOSTART !== '0') switchGame(games[process.env.GAME] ? process.env.GAME : 'pista-de-danca');
+  if (process.env.AUTOSTART !== '0') switchGame(games[process.env.GAME] ? process.env.GAME : 'roblox');
 });

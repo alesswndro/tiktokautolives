@@ -2,101 +2,206 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Painel de Controle</title>
+<title>Painel da live</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { background: #111320; color: #eee; font-family: system-ui, Arial, sans-serif; margin: 0; padding: 24px; display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
-  @media (max-width: 800px) { body { grid-template-columns: 1fr; padding: 16px; } }
-  section { background: #1b1e30; border-radius: 14px; padding: 18px; margin-bottom: 18px; }
-  h2 { margin: 0 0 12px; font-size: 16px; text-transform: uppercase; color: #ffb703; letter-spacing: 1px; }
-  input, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #333a5c; background: #0f1120; color: #eee; }
-  button { cursor: pointer; background: #2c3260; border: 0; margin: 4px 4px 0 0; }
-  button:hover { background: #3b4380; }
-  button.primary, button.active { background: #ff4d6d; }
-  .row { display: flex; gap: 8px; } .row input { flex: 1; min-width: 0; }
-  .status div { padding: 4px 0; color: #aab; } .status b { color: #fff; }
-  #chat { height: 260px; overflow-y: auto; font-size: 14px; background: #0f1120; border-radius: 8px; padding: 8px; }
-  #chat .ok { color: #2ec27e; font-weight: bold; } #chat .gift { color: #ff9ec0; }
-  iframe { width: 100%; aspect-ratio: 9/16; max-height: 85vh; border: 0; border-radius: 14px; background: #000; }
-  .preview { position: relative; width: 100%; max-width: 480px; aspect-ratio: 9/16; overflow: hidden; border-radius: 14px; }
-  .preview iframe { position: absolute; top: 0; left: 0; width: 1080px; height: 1920px; transform-origin: 0 0; max-height: none; aspect-ratio: auto; }
-  code { background: #0f1120; padding: 2px 6px; border-radius: 4px; }
+  :root {
+    --bg: #0a0a0b; --card: #131315; --card2: #1a1a1d; --line: #26262b; --line2: #34343a;
+    --text: #ececef; --muted: #8b8b94; --dim: #5f5f68;
+    --accent: #ff3d6e; --accent-soft: #ff3d6e22; --ok: #34d399; --bad: #f87171; --gold: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, 'Segoe UI', Arial, sans-serif;
+         display: grid; grid-template-columns: 360px minmax(300px, 1fr) 320px; gap: 20px; align-items: start; }
+  @media (max-width: 1250px) { body { grid-template-columns: 360px 1fr; } .col-left { grid-row: span 2; } .col-center { position: static; } .col-right { grid-column: 2; } }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; padding: 12px; } .col-left { grid-row: auto; } .col-right { grid-column: auto; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  h2 { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted);
+       display: flex; align-items: center; gap: 8px; }
+  h2::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  h3 { margin: 14px 0 8px; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+
+  input, select, button { font: inherit; color: var(--text); }
+  input[type=text], input[type=number], select { background: var(--bg); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 10px; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+  select { width: 100%; }
+  button { cursor: pointer; background: var(--card2); border: 1px solid var(--line2); border-radius: 9px; padding: 8px 12px; transition: background .15s, border-color .15s; }
+  button:hover { background: #232327; border-color: #44444c; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #ff5a84; }
+  button.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; } .row input[type=text] { flex: 1; min-width: 0; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; color: var(--muted); }
+  .field input[type=number] { width: 72px; text-align: center; }
+  .hint { font-size: 12px; color: var(--dim); margin-top: 10px; }
+  code { background: var(--bg); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #d4d4d8; word-break: break-all; }
+
+  /* botões "um ou outro" */
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--line2); border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 7px; color: var(--muted); }
+  .seg button:hover { background: var(--card2); color: var(--text); }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+
+  /* chave liga/desliga */
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .toggle:first-of-type { border-top: 0; }
+  .toggle small { display: block; color: var(--dim); font-size: 12px; }
+  .toggle input { display: none; }
+  .toggle .sw { flex-shrink: 0; width: 38px; height: 22px; border-radius: 11px; background: var(--line2); position: relative; transition: background .2s; }
+  .toggle .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .toggle input:checked + .sw { background: var(--accent); }
+  .toggle input:checked + .sw::after { transform: translateX(16px); }
+  .toggle.disabled { opacity: .4; pointer-events: none; }
+
+  .status div { padding: 2px 0; color: var(--muted); } .status b { color: var(--text); font-weight: 600; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--dim); vertical-align: 1px; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); } .dot.bad { background: var(--bad); } .dot.wait { background: var(--gold); }
+  .now { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .now b { display: block; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now span { color: var(--muted); font-size: 12px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  #chat { height: 280px; overflow-y: auto; font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  #chat div { padding: 1px 0; color: #c4c4cc; } #chat b { color: var(--text); }
+  #chat .ok { color: var(--ok); } #chat .gift { color: #f9a8d4; } #chat .err { color: var(--bad); }
+  #chat::-webkit-scrollbar { width: 8px; } #chat::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
+
+  /* prévia 9:16 no centro */
+  .col-center { position: sticky; top: 20px; display: flex; flex-direction: column; align-items: center; }
+  .preview { position: relative; width: min(100%, calc((100vh - 90px) * 9 / 16)); aspect-ratio: 9/16; overflow: hidden; border-radius: 18px;
+             border: 1px solid var(--line2); box-shadow: 0 20px 60px #000c;
+             background: repeating-conic-gradient(#151517 0 25%, #0e0e10 0 50%) 0 0/24px 24px; }
+  .preview iframe { position: absolute; top: 0; left: 0; width: 1080px; height: 1920px; border: 0; transform-origin: 0 0; }
+  .preview-label { margin-top: 10px; color: var(--dim); font-size: 12px; }
 </style>
 </head>
 <body>
-<div>
-  <section>
+
+<!-- ===== Esquerda: controles ===== -->
+<div class="col-left">
+  <section class="card">
     <h2>Conexão TikTok</h2>
-    <div class="row"><input id="user" placeholder="@seu_usuario"><button class="primary" onclick="send({action:'connect', username: user.value})">Conectar</button></div>
-    <button onclick="send({action:'disconnect'})">Desconectar</button>
-    <div class="status" id="status"></div>
+    <div class="row"><input type="text" id="user" placeholder="@seu_usuario"><button class="primary" onclick="send({action:'connect', username: user.value})">Conectar</button></div>
+    <div class="btns" style="margin-top:6px"><button onclick="send({action:'disconnect'})">Desconectar</button></div>
+    <div class="status" id="status" style="margin-top:10px"></div>
   </section>
-  <section>
+
+  <section class="card">
     <h2>Jogo</h2>
-    <div id="games" style="margin-bottom:8px"></div>
-    <button onclick="send({action:'game:start'})">▶ Iniciar</button>
-    <button onclick="send({action:'game:stop'})">⏸ Pausar</button>
-    <button onclick="send({action:'game:skip'})">⏭ Pular rodada (bandeira)</button>
-    <button onclick="confirm('Zerar ranking? (bandeira e pódio do Roblox)') && send({action:'leaderboard:reset'})">Zerar ranking</button>
+    <div class="seg" id="games"></div>
+    <div class="btns" style="margin-top:10px">
+      <button onclick="send({action:'game:start'})">▶ Iniciar</button>
+      <button onclick="send({action:'game:stop'})">⏸ Pausar</button>
+      <button id="skipRound" onclick="send({action:'game:skip'})">⏭ Pular rodada</button>
+      <button onclick="confirm('Zerar ranking? (bandeira e pódio do Roblox)') && send({action:'leaderboard:reset'})">Zerar ranking</button>
+    </div>
   </section>
-  <section id="robloxBox" style="display:none">
+
+  <section class="card" id="robloxBox" style="display:none">
     <h2>Roblox</h2>
-    <div id="robloxStatus" style="margin-bottom:8px"></div>
-    <div id="robloxTop" style="margin-bottom:8px;line-height:1.6"></div>
-    <div style="font-size:14px;color:#aab;line-height:1.6">
-      No script <code>PistaDeDanca</code> do Roblox, preencha:<br>
-      SERVER_URL = <code id="rbxUrl"></code><br>
-      KEY = <code id="rbxKey"></code>
-    </div>
+    <div id="robloxStatus"></div>
+    <div id="robloxTop" style="margin-top:8px;color:var(--muted)"></div>
+    <div class="hint">No script <code>PistaDeDanca</code> do Roblox, preencha:<br>
+      SERVER_URL = <code id="rbxUrl"></code><br>KEY = <code id="rbxKey"></code></div>
   </section>
-  <section>
+
+  <section class="card">
     <h2>Música</h2>
-    <div style="margin-bottom:8px">
-      <button id="soundBtn" onclick="togglePreviewSound()">🔊 Ouvir som na prévia</button>
-      <button onclick="send({action:'sound:test'})">🔊 Testar som do TOP 1</button>
+    <div class="seg" id="musicMode">
+      <button data-mode="playlist">Playlist</button>
+      <button data-mode="ambient">Ambiente</button>
+      <button data-mode="off">Sem música</button>
     </div>
-    <div id="music" style="color:#aab;margin-bottom:8px"></div>
-    <button onclick="send({action:'music:next'})">⏭ Próxima</button>
-    <button id="pauseBtn" onclick="send({action:'music:pause', paused: !musicPaused})">⏸ Pausar</button>
-    <div style="margin-top:8px"><button onclick="send({action:'music:showcatalog'})">📋 Mostrar catálogo na tela</button></div>
-    <div class="row" style="margin-top:8px;align-items:center">Rosas por pedido <input id="requestCost" type="number" min="1" max="100" style="max-width:80px"
-      onchange="send({action:'music:requestcost', value: this.value})"></div>
-    <div class="row" style="margin-top:8px;align-items:center">Votos pra pular <input id="skipVotes" type="number" min="1" max="50" style="max-width:80px"
-      onchange="send({action:'music:skipvotes', value: this.value})"></div>
-    <div class="row" style="margin-top:8px;align-items:center">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="padding:0"
-      oninput="send({action:'music:volume', volume: this.value})"></div>
-    <div style="font-size:13px;color:#889;margin-top:6px">O som vai pra live pelo LIVE Studio/OBS. A prévia aqui fica muda, a não ser que você ligue "Ouvir som na prévia" (desligue antes de entrar ao vivo, senão ouve dobrado).
-      Coloque os arquivos na pasta <code>musicas</code>.</div>
+    <div class="hint" id="modeHint"></div>
+
+    <div id="ambientBox" style="display:none;margin-top:10px">
+      <select id="ambientFile" onchange="setOpt({ ambientFile: this.value || null })"></select>
+    </div>
+
+    <div class="now" id="music" style="margin-top:10px"></div>
+
+    <div id="playlistBox">
+      <div class="btns">
+        <button onclick="send({action:'music:next'})">⏭ Próxima</button>
+        <button onclick="send({action:'music:showcatalog'})">📋 Mostrar catálogo</button>
+      </div>
+      <div class="field">Rosas por pedido <input id="requestCost" type="number" min="1" max="100" onchange="send({action:'music:requestcost', value: this.value})"></div>
+      <div class="field">Votos pra pular <input id="skipVotes" type="number" min="1" max="50" onchange="send({action:'music:skipvotes', value: this.value})"></div>
+    </div>
+    <div id="playBox">
+      <div class="btns" style="margin-top:10px"><button id="pauseBtn" onclick="send({action:'music:pause', paused: !musicPaused})">⏸ Pausar</button></div>
+      <div class="field">Volume <input id="vol" type="range" min="0" max="1" step="0.05" style="max-width:190px" oninput="send({action:'music:volume', volume: this.value})"></div>
+    </div>
+    <div class="hint">Arquivos na pasta <code>musicas</code>. Dá pra adicionar com o programa aberto.</div>
   </section>
-  <section>
-    <h2>Simulador (teste sem live)</h2>
-    <button onclick="send({action:'sim:start'})">Ligar espectadores falsos</button>
-    <button onclick="send({action:'sim:stop'})">Desligar</button>
-    <div style="margin-top:6px">Presente como "Você (teste)":
-      <button onclick="send({action:'sim:gift',giftName:'Rose',diamonds:1})">🌹 Rosa (1)</button>
-      <button onclick="send({action:'sim:gift',giftName:'Donut',diamonds:30})">🎁 Presente (30)</button>
-      <button onclick="send({action:'sim:gift',giftName:'Presente de teste (99)',diamonds:99})">🏆 Pódio (99)</button>
+
+  <section class="card">
+    <h2>Simulador</h2>
+    <div class="btns">
+      <button onclick="send({action:'sim:start'})">Ligar espectadores falsos</button>
+      <button onclick="send({action:'sim:stop'})">Desligar</button>
+    </div>
+    <h3>Presente como "Você (teste)"</h3>
+    <div class="btns">
+      <button onclick="send({action:'sim:gift',giftName:'Rose',diamonds:1})">🌹 Rosa · 1</button>
+      <button onclick="send({action:'sim:gift',giftName:'Donut',diamonds:30})">🎁 30</button>
+      <button onclick="send({action:'sim:gift',giftName:'Presente de teste (99)',diamonds:99})">🏆 99</button>
       <button onclick="send({action:'sim:gift',giftName:'Leão',diamonds:100})">⭐ 100</button>
     </div>
-    <div class="row" style="margin-top:8px"><input id="msg" placeholder="Mandar msg como espectador" onkeydown="if(event.key==='Enter'){send({action:'sim:chat',text:msg.value});msg.value=''}"></div>
+    <input type="text" id="msg" style="width:100%;margin-top:10px" placeholder="Mandar mensagem como espectador (Enter)"
+      onkeydown="if(event.key==='Enter'){send({action:'sim:chat',text:msg.value});msg.value=''}">
   </section>
-  <section>
+
+  <section class="card">
     <h2>Chat ao vivo</h2>
     <div id="chat"></div>
   </section>
-  <section>
-    <h2>Como usar o overlay</h2>
-    No TikTok LIVE Studio ou OBS, adicione uma <b>Fonte de navegador</b> com a URL
-    <code id="ovl"></code>, tamanho <b>1080×1920</b>.
+</div>
+
+<!-- ===== Centro: prévia ===== -->
+<div class="col-center">
+  <div class="preview" id="pv"><iframe id="pvFrame" src="/overlay.html?preview=1"></iframe></div>
+  <div class="preview-label">Prévia do overlay (1080×1920)</div>
+</div>
+
+<!-- ===== Direita: o que aparece no overlay ===== -->
+<div class="col-right">
+  <section class="card">
+    <h2>O que aparece no overlay</h2>
+    <label class="toggle" id="tNow"><span>Música tocando agora<small>Pílula no topo (no Roblox aparece na placa)</small></span>
+      <input type="checkbox" data-opt="showNowPlaying"><span class="sw"></span></label>
+    <label class="toggle" id="tCat"><span>Catálogo de músicas<small>Lista pequena no canto, pra !musica Nº</small></span>
+      <input type="checkbox" data-opt="showCatalog"><span class="sw"></span></label>
+    <label class="toggle"><span>Avisos na tela<small>Entrou, presente, acertou, seguiu...</small></span>
+      <input type="checkbox" data-opt="showToasts"><span class="sw"></span></label>
+    <div class="hint" id="optHint"></div>
+  </section>
+
+  <section class="card">
+    <h2>Som</h2>
+    <div class="btns">
+      <button id="soundBtn" onclick="togglePreviewSound()">🔊 Ouvir som na prévia</button>
+      <button onclick="send({action:'sound:test'})">🔊 Testar som do TOP 1</button>
+    </div>
+    <div class="hint">O som vai pra live pelo LIVE Studio/OBS. Desligue o som da prévia antes de entrar ao vivo, senão você ouve dobrado.</div>
+  </section>
+
+  <section class="card">
+    <h2>Fonte no LIVE Studio / OBS</h2>
+    <div style="color:var(--muted)">Fonte de navegador, tamanho <b style="color:var(--text)">1080×1920</b>:</div>
+    <div style="margin-top:6px"><code id="ovl"></code></div>
   </section>
 </div>
-<div><div class="preview" id="pv"><iframe id="pvFrame" src="/overlay.html?preview=1"></iframe></div></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('ovl').textContent = `${location.origin}/overlay.html`;
-let ws, musicPaused = false;
+let ws, musicPaused = false, settings = {}, lastMusic = null;
+
 // Som da prévia: desligado por padrão pra não tocar duas vezes junto com o OBS
 let previewSound = false;
 function togglePreviewSound() {
@@ -106,58 +211,105 @@ function togglePreviewSound() {
   $('soundBtn').classList.toggle('active', previewSound);
 }
 function send(o) { ws?.readyState === 1 && ws.send(JSON.stringify(o)); }
+function setOpt(patch) { send({ action: 'overlay:settings', settings: patch }); }
 function log(html) { const c = $('chat'); c.insertAdjacentHTML('beforeend', `<div>${html}</div>`); while (c.children.length > 200) c.firstChild.remove(); c.scrollTop = c.scrollHeight; }
-function fit() { const pv = $('pv'); pv.querySelector('iframe').style.transform = `scale(${pv.clientWidth / 1080})`; }
-addEventListener('resize', fit); fit();
+function fit() { const pv = $('pv'); $('pvFrame').style.transform = `scale(${pv.clientWidth / 1080})`; }
+addEventListener('resize', fit); new ResizeObserver(fit).observe($('pv')); fit();
+
+document.querySelectorAll('[data-opt]').forEach(el => el.addEventListener('change', () => setOpt({ [el.dataset.opt]: el.checked })));
+document.querySelectorAll('#musicMode button').forEach(b => b.addEventListener('click', () => setOpt({ musicMode: b.dataset.mode })));
+
+const MODE_HINT = {
+  playlist: 'Toca a pasta inteira. O chat usa !pular, !musica Nº e !musicas.',
+  ambient: 'Uma música só, repetindo. Sem comandos e sem catálogo na tela.',
+  off: 'Nenhuma música na live. Os sons do pódio continuam.',
+};
+function renderMode() {
+  const mode = settings.musicMode || 'playlist';
+  document.querySelectorAll('#musicMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('modeHint').textContent = MODE_HINT[mode];
+  $('ambientBox').style.display = mode === 'ambient' ? 'block' : 'none';
+  $('playlistBox').style.display = mode === 'playlist' ? 'block' : 'none';
+  $('playBox').style.display = mode === 'off' ? 'none' : 'block';
+  $('music').style.display = mode === 'off' ? 'none' : 'block';
+  // pílula e catálogo só existem na playlist
+  $('tNow').classList.toggle('disabled', mode !== 'playlist');
+  $('tCat').classList.toggle('disabled', mode !== 'playlist');
+  $('optHint').textContent = mode !== 'playlist' ? 'Música e catálogo só aparecem no modo Playlist.' : '';
+  document.querySelectorAll('[data-opt]').forEach(el => (el.checked = settings[el.dataset.opt] !== false));
+}
+
+function renderAmbientList(mu) {
+  const sel = $('ambientFile');
+  if (document.activeElement === sel) return;
+  const cur = settings.ambientFile || '';
+  sel.innerHTML = (mu.catalog || []).map(c => `<option value="${esc(c.file)}">${c.num} · ${esc(c.title)}</option>`).join('')
+    || '<option value="">(pasta musicas vazia)</option>';
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+function renderStatus(s) {
+  const st = String(s.tiktok || '');
+  const dot = st === 'conectado' ? 'ok' : /erro|SEM EVENTOS|encerrada/.test(st) ? 'bad' : /conectando|reconectando/.test(st) ? 'wait' : '';
+  $('status').innerHTML = `<div><span class="dot ${dot}"></span><b>${esc(st)}</b> ${s.username ? '· @' + esc(s.username) : ''}</div>
+    <div>👁 <b>${s.viewers}</b> espectadores · ❤ <b>${s.likes}</b> curtidas</div>
+    <div>Eventos do TikTok: <b>${s.events || 0}</b>${s.lastEventAt ? ` · último há ${Math.round((Date.now() - s.lastEventAt) / 1000)}s` : ''}</div>
+    ${s.lastError ? `<div style="color:var(--bad)">Último erro: ${esc(s.lastError)}</div>` : ''}
+    ${s.events ? `<div style="font-size:12px;color:var(--dim)">${Object.entries(s.eventTypes || {}).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>` : ''}
+    <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
+  $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
+  $('skipRound').style.display = s.activeGame === 'guess-flag' ? '' : 'none';
+  $('rbxUrl').textContent = location.origin;
+  $('rbxKey').textContent = s.robloxKey || '';
+  $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'on' : ''}"
+    onclick="send({action:'game:switch', id:'${esc(g.id)}'})">${esc(g.title)}</button>`).join('');
+}
+
+function renderMusic(mu) {
+  lastMusic = mu; musicPaused = mu.paused;
+  const c = mu.current;
+  const mode = mu.mode || 'playlist';
+  $('music').innerHTML = mu.trackCount === 0 ? '⚠ Nenhuma música na pasta <code>musicas</code>'
+    : `<span>${mode === 'ambient' ? 'Ambiente, repetindo' : mu.paused ? 'Pausada' : 'Tocando agora'}</span><b>🎵 ${esc(c?.title || '-')}</b>`
+      + (mode === 'playlist' ? `<span>${mu.trackCount} músicas · !pular ${mu.votes}/${mu.skipVotes}</span>` : '')
+      + (mode === 'playlist' && mu.requests?.length ? `<span><br>Pedidos: ${mu.requests.map(r => `${r.num} ${esc(r.title)} (${esc(r.by)})`).join(' → ')}</span>` : '');
+  if (document.activeElement !== $('skipVotes')) $('skipVotes').value = mu.skipVotes;
+  if (document.activeElement !== $('requestCost')) $('requestCost').value = mu.requestCost;
+  if (document.activeElement !== $('vol')) $('vol').value = mu.volume;
+  $('pauseBtn').textContent = mu.paused ? '▶ Tocar' : '⏸ Pausar';
+  renderAmbientList(mu);
+}
 
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'status') {
-      const s = m.status;
-      $('status').innerHTML = `<div>TikTok: <b>${esc(s.tiktok)}</b> ${s.username ? '(@' + esc(s.username) + ')' : ''}</div>
-        <div>Espectadores: <b>${s.viewers}</b> · Curtidas: <b>${s.likes}</b></div>
-        <div>Eventos recebidos do TikTok: <b>${s.events || 0}</b>${s.lastEventAt ? ` (último há ${Math.round((Date.now() - s.lastEventAt) / 1000)}s)` : ''}</div>
-        ${s.lastError ? `<div style="color:#ff6b6b">Último erro: ${esc(s.lastError)}</div>` : ''}
-        ${s.events ? `<div style="font-size:13px;color:#99a">Tipos: ${Object.entries(s.eventTypes || {}).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>` : ''}
-        <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
-      $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
-      $('rbxUrl').textContent = location.origin;
-      $('rbxKey').textContent = s.robloxKey || '';
-      $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'active' : ''}"
-        onclick="send({action:'game:switch', id:'${g.id}'})">${esc(g.title)}</button>`).join('');
+    switch (m.type) {
+      case 'status': renderStatus(m.status); break;
+      case 'overlay:settings': settings = m.settings; renderMode(); if (lastMusic) renderAmbientList(lastMusic); break;
+      case 'music:state': renderMusic(m.music); break;
+      case 'roblox:status':
+        $('robloxStatus').innerHTML = m.connected
+          ? `<span class="dot ok"></span><b>Roblox conectado</b> · ${m.dancers} na pista`
+          : '<span class="dot bad"></span><b>Roblox não conectado</b> <span style="color:var(--muted)">(dê Play no Studio)</span>';
+        break;
+      case 'roblox:top': {
+        const medals = ['🥇', '🥈', '🥉'];
+        $('robloxTop').innerHTML = m.top.length
+          ? '<b style="color:var(--text)">Pódio (moedas nesta live)</b><br>' + m.top.map((u, i) => `${medals[i]} ${esc(u.tiktokNick)} · ${u.total}`).join('<br>')
+          : 'Pódio vazio: ninguém mandou presente ainda';
+        if (m.newFirst) log(`<span class="gift">🥇 ${esc(m.newFirst.tiktokNick)} é o novo TOP 1 (${m.newFirst.total} moedas)</span>`);
+        break;
+      }
+      case 'roblox:join': log(`<span class="ok">🧱 ${esc(m.tiktokNick)} entrou como ${esc(m.robloxName)}</span>`); break;
+      case 'roblox:feedback': if (m.ok === false) log(`<span class="err">✖ ${esc(m.robloxName || '')}: ${esc(m.reason)}</span>`); break;
+      case 'music:request': log(`<span class="gift">🎵 ${esc(m.user.nickname)} pediu ${m.num} · ${esc(m.title)}</span>`); break;
+      case 'music:changed': log(`<span class="gift">🎵 ${esc(m.user.nickname)} pulou a música (votação): agora ${esc(m.title)}</span>`); break;
+      case 'chat': log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`); break;
+      case 'round:correct': log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`); break;
+      case 'follow': log(`<span class="gift">💜 ${esc(m.user.nickname)} seguiu</span>`); break;
+      case 'gift': log(`<span class="gift">🎁 ${esc(m.user.nickname)}: ${m.count}x ${esc(m.giftName)} (${m.diamonds} moedas${m.giftId != null ? ' · ID ' + esc(m.giftId) : ''})</span>`); break;
     }
-    if (m.type === 'roblox:status') {
-      $('robloxStatus').innerHTML = m.connected
-        ? `<b style="color:#2ec27e">● Roblox conectado</b> · ${m.dancers} na pista`
-        : '<b style="color:#ff6b6b">● Roblox não conectado</b> (dê Play no Studio)';
-    }
-    if (m.type === 'roblox:top') {
-      const medals = ['🥇', '🥈', '🥉'];
-      $('robloxTop').innerHTML = m.top.length
-        ? '<b>Pódio (moedas nesta live):</b><br>' + m.top.map((u, i) => `${medals[i]} ${esc(u.tiktokNick)} · ${u.total}`).join('<br>')
-        : '<span style="color:#889">Pódio vazio: ninguém mandou presente ainda</span>';
-      if (m.newFirst) log(`<span class="gift">🥇 ${esc(m.newFirst.tiktokNick)} é o novo TOP 1 (${m.newFirst.total} moedas)</span>`);
-    }
-    if (m.type === 'roblox:join') log(`<span class="ok">🧱 ${esc(m.tiktokNick)} entrou como ${esc(m.robloxName)}</span>`);
-    if (m.type === 'roblox:feedback' && m.ok === false) log(`<span style="color:#ff6b6b">✖ ${esc(m.robloxName || '')}: ${esc(m.reason)}</span>`);
-    if (m.type === 'music:state') {
-      const mu = m.music; musicPaused = mu.paused;
-      $('music').innerHTML = mu.trackCount === 0 ? '⚠ Nenhuma música na pasta <code>musicas</code>'
-        : `🎵 <b style="color:#fff">${esc(mu.current?.title || '-')}</b><br>${mu.trackCount} músicas · <b>!pular</b> no chat: ${mu.votes}/${mu.skipVotes} votos`;
-      if (document.activeElement !== $('skipVotes')) $('skipVotes').value = mu.skipVotes;
-      if (document.activeElement !== $('requestCost')) $('requestCost').value = mu.requestCost;
-      if (mu.requests?.length) $('music').innerHTML += '<br>Pedidos: ' + mu.requests.map(r => `${r.num} ${esc(r.title)} (${esc(r.by)})`).join(' → ');
-      $('pauseBtn').textContent = mu.paused ? '▶ Tocar' : '⏸ Pausar';
-      if (document.activeElement !== $('vol')) $('vol').value = mu.volume;
-    }
-    if (m.type === 'music:request') log(`<span class="gift">🎵 ${esc(m.user.nickname)} pediu ${m.num} · ${esc(m.title)}</span>`);
-    if (m.type === 'music:changed') log(`<span class="gift">🎵 ${esc(m.user.nickname)} pulou a música (votação): agora ${esc(m.title)}</span>`);
-    if (m.type === 'chat') log(`<b>${esc(m.user.nickname)}</b>: ${esc(m.comment)}`);
-    if (m.type === 'round:correct') log(`<span class="ok">✔ ${esc(m.user.nickname)} acertou (+${m.points})</span>`);
-    if (m.type === 'dancer:join') log(`<span class="ok">🕺 ${esc(m.dancer.nickname)} entrou na pista</span>`);
-    if (m.type === 'gift') log(`<span class="gift">🎁 ${esc(m.user.nickname)}: ${m.count}x ${esc(m.giftName)} (${m.diamonds} moedas${m.giftId != null ? ' · ID ' + esc(m.giftId) : ''})</span>`);
   };
   ws.onclose = () => setTimeout(connect, 2000);
 }

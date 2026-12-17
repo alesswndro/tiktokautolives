@@ -6,16 +6,7 @@ Programa local que transforma sua live do TikTok em um jogo interativo: o chat j
 
 Troque o jogo ativo pelo painel. O overlay troca junto, sem mexer no LIVE Studio/OBS.
 
-### Pista de Dança (padrão)
-- Comentou qualquer coisa: entra na pista com o próprio nick (e foto de perfil, quando disponível)
-- `1`, `2` ou `3` no chat: troca entre as danças grátis (Balanço, Pulinho, Braços pra Cima)
-- Rosa ou qualquer presente: troca pra próxima dança especial (Giro, Robô, Vai e Vem, Polichinelo)
-- Presente de 10+ moedas: coroa por 1 minuto
-- Presente de 100+ moedas: vira SUPERSTAR, gigante no centro com holofote, por 30s (fila se tiver mais de um)
-- Curtidas: corações saem do dançarino
-- Máximo de 40 na pista (`MAX_DANCERS`); quem fica 5 min parado sai, e se lotar sai o mais inativo
-
-### Pista 3D (Roblox)
+### Pista 3D (Roblox) (padrão)
 Avatares 3D reais do Roblox, num cenário de balada montado automaticamente no Roblox Studio.
 - `!rbx SeuNickDoRoblox` no chat: entra na pista com o seu avatar
 - `1`, `2`, `3`: troca a dança · presentes: dança especial (emotes configuráveis), coroa (10+), SUPERSTAR no palco (100+)
@@ -28,6 +19,8 @@ O chat digita o nome do país; o primeiro a acertar leva mais pontos e o ranking
 Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos e confete quando alguém acerta.
 
 ## Música da live
+
+No painel, escolha o modo: **Playlist** (tudo abaixo), **Ambiente** (uma música só, repetindo, sem comandos nem catálogo) ou **Sem música**. A área "O que aparece no overlay", à direita da prévia, liga e desliga a música no topo, o catálogo e os avisos. As escolhas ficam salvas.
 
 Coloque arquivos `.mp3`/`.ogg`/`.m4a`/`.wav` na pasta `musicas/`. Eles tocam em ordem aleatória, em loop, e o nome da música aparece no topo da tela.
 **O chat troca a música por votação:** cada pessoa digita `!pular` (1 voto por música) e, com 5 votos, pula pra próxima. O número de votos se ajusta no painel. Dá pra adicionar músicas com o programa aberto. No modo Roblox, o nome da música e os votos aparecem na placa da pista.
@@ -78,9 +71,8 @@ Variáveis opcionais:
 |---|---|
 | `TIKTOK_USERNAME` | conecta automaticamente ao iniciar |
 | `EULER_API_KEY` | chave do serviço de assinatura usado pela lib (sem ela, limite baixo de conexões) |
-| `GAME` | jogo inicial: `pista-de-danca` (padrão) ou `guess-flag` |
+| `GAME` | jogo inicial: `roblox` (padrão) ou `guess-flag` |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
-| `MAX_DANCERS` | limite de dançarinos (padrão 40) |
 | `MUSIC_REQUEST_COST` | rosas por pedido de música (padrão 5; também ajustável no painel) |
 | `MUSIC_SKIP_VOTES` | votos de `!pular` pra trocar a música (padrão 5; também ajustável no painel) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |
@@ -90,6 +82,6 @@ Variáveis opcionais:
 
 - A conexão com a live usa uma API **não oficial** (engenharia reversa). Pode quebrar quando o TikTok muda algo.
 - O programa **lê** a live; quem transmite é o TikTok LIVE Studio/OBS. Precisa ter acesso a LIVE na conta.
-- Na tela do celular, o TikTok cobre a parte de baixo com comentários e presentes. Os dançarinos da frente da pista podem ficar parcialmente cobertos.
+- Na tela do celular, o TikTok cobre a parte de baixo com comentários e presentes.
 - Fonte Fredoka (SIL Open Font License).
 - Bandeiras: [flag-icons](https://github.com/lipis/flag-icons) (MIT).

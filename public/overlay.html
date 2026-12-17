@@ -116,18 +116,24 @@ function pulseCatalog() {
 
 const now = document.getElementById('now');
 let current = null, ws, trackId = null;
+// opções escolhidas no painel (área "O que aparece no overlay")
+let opts = { musicMode: 'playlist', showNowPlaying: true, showCatalog: true };
+let lastMusic = null;
 
 audio.addEventListener('ended', () => SOUND && ws?.readyState === 1 && ws.send(JSON.stringify({ action: 'music:ended', id: trackId })));
 // arquivo corrompido/formato não suportado: pula pra próxima em vez de ficar mudo
 audio.addEventListener('error', () => SOUND && trackId && setTimeout(() => ws?.send(JSON.stringify({ action: 'music:ended', id: trackId })), 1000));
 
 function applyMusic(m) {
+  lastMusic = m;
   const c = m.current;
-  catalogItems = m.catalog || [];
+  const playlist = (m.mode ?? 'playlist') === 'playlist';
+  // catálogo e "tocando agora" só fazem sentido na playlist (ambiente/desligada não têm comandos)
+  catalogItems = playlist && opts.showCatalog ? m.catalog || [] : [];
   playingNum = c?.num ?? null;
   document.getElementById('miniCost').textContent = m.requestCost;
   renderMini();
-  now.classList.toggle('on', !!c);
+  now.classList.toggle('on', !!c && playlist && opts.showNowPlaying);
   now.classList.toggle('paused', m.paused);
   document.getElementById('nowText').textContent = c ? `${c.num ? c.num + ' · ' : ''}${c.title}${c.requestedBy ? ' (pedida por ' + c.requestedBy + ')' : ''} · !pular (${m.votes}/${m.skipVotes})` : '';
   // no modo Roblox o nome da música aparece na placa da pista (aqui ficaria embaixo do perfil do TikTok)
@@ -135,6 +141,7 @@ function applyMusic(m) {
   if (!SOUND) return;
   musicVolume = m.volume;
   if (!ducking) audio.volume = m.volume;
+  audio.loop = !!c?.loop;
   if (!c) { audio.pause(); trackId = null; return; }
   if (c.id !== trackId) { trackId = c.id; audio.src = c.url; }
   if (ducking) return; // música do pódio tocando: a de fundo volta quando ela acabar
@@ -150,6 +157,9 @@ function connect() {
       current = m.status.activeGame;
       document.getElementById('game').src = `/games/${current}.html`;
       now.style.display = current === 'roblox' ? 'none' : '';
+    } else if (m.type === 'overlay:settings') {
+      opts = m.settings;
+      if (lastMusic) applyMusic(lastMusic);
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
     } else if ((m.type === 'roblox:top' && m.newFirst) || m.type === 'sound:test') {

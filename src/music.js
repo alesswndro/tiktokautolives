@@ -7,6 +7,11 @@
 //   !pular          -> 1 voto pra trocar a música (1 voto por pessoa por música)
 //   !musica 12      -> pede a música 12 (custa créditos; cada rosa = 1 crédito)
 //   !musicas        -> mostra o catálogo na tela
+//
+// Modos (painel):
+//   playlist -> tudo acima
+//   ambient  -> uma música só, em loop, sem comandos nem catálogo
+//   off      -> sem música
 import fs from 'node:fs';
 import path from 'node:path';
 import { shuffle, normalize } from './util.js';
@@ -35,8 +40,10 @@ export class MusicPlayer {
     this.volume = 0.6;
     this.paused = false;
     this.lastCatalogShow = 0;
+    this.mode = 'playlist'; // 'playlist' | 'ambient' | 'off'
+    this.ambientFile = null; // arquivo da música ambiente (null = a 1ª do catálogo)
     // mostra o catálogo sozinho de tempos em tempos
-    this.catalogTimer = setInterval(() => this.showCatalog(true), 5 * 60_000);
+    this.catalogTimer = setInterval(() => this.mode === 'playlist' && this.showCatalog(true), 5 * 60_000);
   }
 
   listFiles() {
@@ -74,6 +81,8 @@ export class MusicPlayer {
 
   publicState() {
     return {
+      mode: this.mode,
+      ambientFile: this.ambientFile,
       current: this.current,
       volume: this.volume,
       paused: this.paused,
@@ -82,7 +91,7 @@ export class MusicPlayer {
       skipVotes: this.skipVotes,
       requestCost: this.requestCost,
       requests: this.requests.map(({ num, title, by }) => ({ num, title, by })),
-      catalog: this.catalog().map(({ num, title }) => ({ num, title })),
+      catalog: this.catalog().map(({ num, title, file }) => ({ num, title, file })),
     };
   }
 
@@ -90,7 +99,7 @@ export class MusicPlayer {
     this.onState({ type: 'music:state', music: this.publicState() });
   }
 
-  play(item, requestedBy = null) {
+  play(item, requestedBy = null, loop = false) {
     this.votes.clear();
     this.current = {
       id: ++this.seq,
@@ -99,6 +108,7 @@ export class MusicPlayer {
       num: item.num,
       title: item.title,
       requestedBy,
+      loop, // modo ambiente: o overlay repete a faixa sozinho
     };
     this.emit();
   }
@@ -106,10 +116,15 @@ export class MusicPlayer {
   // Avança: primeiro os pedidos, depois o aleatório (relê a pasta, dá pra adicionar música com o programa aberto)
   next() {
     const cat = this.catalog();
-    if (!cat.length) {
+    if (this.mode === 'off' || !cat.length) {
       this.votes.clear();
       this.current = null;
       return this.emit();
+    }
+    if (this.mode === 'ambient') {
+      const item = cat.find(c => c.file === this.ambientFile) || cat[0];
+      if (this.current?.file === item.file && this.current.loop) return this.emit();
+      return this.play(item, null, true);
     }
     while (this.requests.length) {
       const req = this.requests.shift();
@@ -131,13 +146,24 @@ export class MusicPlayer {
     if (!this.current) this.next();
   }
 
+  // Painel: playlist / ambiente (1 música em loop) / desligada
+  setMode(mode, ambientFile) {
+    if (!['playlist', 'ambient', 'off'].includes(mode)) return;
+    if (ambientFile !== undefined) this.ambientFile = ambientFile || null;
+    const changed = mode !== this.mode;
+    this.mode = mode;
+    if (mode !== 'playlist') this.requests = []; // pedidos só existem na playlist
+    if (changed || mode === 'ambient') this.next();
+  }
+
   // Overlay avisa que a faixa acabou. Vários overlays podem avisar: só conta o da faixa atual.
   ended(id) {
-    if (this.current && id === this.current.id) this.next();
+    if (this.current && id === this.current.id && !this.current.loop) this.next();
   }
 
   // Cada rosa = 1 crédito de pedido de música
   handleGift(user, giftName, count) {
+    if (this.mode !== 'playlist') return;
     if (!this.requestGifts.includes(normalize(giftName))) return;
     const total = (this.credits.get(user.uniqueId) || 0) + count;
     this.credits.set(user.uniqueId, total);
@@ -149,7 +175,7 @@ export class MusicPlayer {
 
   showCatalog(auto = false) {
     const cat = this.catalog();
-    if (!cat.length) return;
+    if (this.mode !== 'playlist' || !cat.length) return;
     if (!auto && Date.now() - this.lastCatalogShow < 20_000) return; // !musicas várias vezes seguidas
     this.lastCatalogShow = Date.now();
     this.onState({
@@ -161,6 +187,7 @@ export class MusicPlayer {
 
   // Chamado pra toda mensagem do chat. Retorna true se era um comando de música.
   handleChat(user, comment) {
+    if (this.mode !== 'playlist') return false; // ambiente/desligada: comandos de música não fazem nada
     if (CATALOG_CMD.test(comment)) {
       this.showCatalog();
       return true;

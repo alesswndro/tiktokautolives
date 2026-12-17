@@ -97,6 +97,8 @@
   .confetti { position: absolute; top: -40px; width: 22px; height: 30px; border: 4px solid var(--ink); border-radius: 6px; z-index: 30;
               animation: fall var(--d) cubic-bezier(.3,.6,.6,1) forwards; }
   @keyframes fall { to { transform: translate(var(--dx), 2000px) rotate(var(--r)); } }
+  /* painel: "Avisos na tela" desligado */
+  body.no-toasts #toasts { display: none; }
 </style>
 </head>
 <body>
@@ -223,6 +225,7 @@ function connect() {
   const ws = new WebSocket(`ws://${location.host}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
+    if (m.type === 'overlay:settings') document.body.classList.toggle('no-toasts', !m.settings.showToasts);
     if (m.type === 'round:update' && m.round) {
       const r = m.round;
       if (r.flagUrl !== lastFlag) {
