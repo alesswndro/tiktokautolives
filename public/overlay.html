@@ -39,6 +39,36 @@
   .mini .page { text-align: right; font-size: 15px; opacity: .55; }
   .mini.pulse { animation: pulse .5s ease-in-out 6; }
   @keyframes pulse { 50% { background: #ffd23f66; } }
+  /* Meta de seguidores: barra fina abaixo da placa (Roblox) ou do título (bandeira) */
+  .goal { position: absolute; left: 50%; top: var(--goal-top, 690px); transform: translateX(-50%); z-index: 15; width: 600px; display: none;
+          font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 700; color: #fff; }
+  .goal.on { display: block; }
+  .goal .bar { position: relative; height: 58px; border-radius: 30px; background: #000000b3; border: 4px solid #ffffff59; overflow: hidden;
+               box-shadow: 0 6px 18px #0008; }
+  .goal .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #8b5cf6, #ff3d8d); transition: width .8s cubic-bezier(.3,1.4,.5,1); }
+  .goal .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff55, transparent);
+                       transform: translateX(-100%); animation: shine 2.6s ease-in-out infinite; }
+  @keyframes shine { 60%, 100% { transform: translateX(100%); } }
+  .goal .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 28px; white-space: nowrap;
+               -webkit-text-stroke: 5px #2a1458; paint-order: stroke fill; }
+  .goal .txt b { color: #ffe066; }
+  .goal.bump .bar { animation: bump .6s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes bump { 30% { transform: scale(1.08); border-color: #fff; } }
+  .goal .thanks { position: absolute; top: 66px; left: 0; right: 0; text-align: center; font-size: 30px; opacity: 0;
+                  -webkit-text-stroke: 6px #2a1458; paint-order: stroke fill; transition: opacity .3s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .goal .thanks.on { opacity: 1; }
+
+  /* Meta batida: faixa grande no meio + confete */
+  .party { position: absolute; left: 0; right: 0; top: 820px; z-index: 30; text-align: center; display: none;
+           font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 700; color: #fff; -webkit-text-stroke: 10px #2a1458; paint-order: stroke fill; }
+  .party.on { display: block; animation: partyIn 5.5s forwards; }
+  .party .big { font-size: 96px; line-height: 1; color: #ffe066; text-shadow: 0 10px 0 #2a1458; }
+  .party .small { font-size: 50px; margin-top: 18px; }
+  @keyframes partyIn { 0% { transform: scale(.2) rotate(-8deg); opacity: 0 } 8% { transform: scale(1.12) rotate(2deg); opacity: 1 } 14% { transform: scale(1) rotate(0) }
+                       88% { opacity: 1 } 100% { opacity: 0; transform: translateY(-40px) } }
+  .confetti { position: absolute; top: -40px; width: 20px; height: 28px; border: 4px solid #2a1458; border-radius: 6px; z-index: 29;
+              animation: fall var(--d) cubic-bezier(.3,.6,.6,1) forwards; }
+  @keyframes fall { to { transform: translate(var(--dx), 2000px) rotate(var(--r)); } }
 </style>
 </head>
 <body>
@@ -46,6 +76,11 @@
 <iframe id="game"></iframe>
 <div class="now" id="now"><span class="bars"><i></i><i></i><i></i></span><span id="nowText"></span></div>
 <audio id="audio"></audio>
+<div class="goal" id="goal">
+  <div class="bar"><div class="fill" id="goalFill"></div><div class="txt">💜 META: <b id="goalNum">0/10</b> SEGUIDORES</div></div>
+  <div class="thanks" id="goalThanks"></div>
+</div>
+<div class="party" id="party"><div class="big">🎉 META BATIDA! 🎉</div><div class="small" id="partyText"></div></div>
 <div class="mini" id="mini">
   <div class="head">🎵 !musica Nº · 🌹<span id="miniCost">5</span></div>
   <div class="list" id="miniList"></div>
@@ -149,6 +184,54 @@ function applyMusic(m) {
   else audio.play().catch(() => { /* navegador comum bloqueia autoplay; LIVE Studio/OBS não */ });
 }
 
+// ---------- Meta de seguidores ----------
+// posição da barra em cada jogo (pra não cobrir o que importa)
+const GOAL_TOP = { roblox: '690px', 'guess-flag': '262px', 'quick-math': '262px' };
+let goalState = { count: 0, goal: 10 };
+function renderGoal() {
+  const g = document.getElementById('goal');
+  g.classList.toggle('on', opts.showFollowGoal !== false && !!current);
+  g.style.setProperty('--goal-top', GOAL_TOP[current] || '690px');
+  const { count, goal } = goalState;
+  document.getElementById('goalNum').textContent = `${count}/${goal}`;
+  // barra mostra o progresso desde a meta anterior, pra não começar cheia depois de bater
+  const prev = Math.max(0, goal - (opts.followGoalStep || goal));
+  const k = goal > prev ? (count - prev) / (goal - prev) : 0;
+  document.getElementById('goalFill').style.width = Math.max(0, Math.min(1, k)) * 100 + '%';
+}
+let thanksTimer = null;
+function followThanks(nick) {
+  const g = document.getElementById('goal'), t = document.getElementById('goalThanks');
+  g.classList.remove('bump'); void g.offsetWidth; g.classList.add('bump');
+  t.textContent = `valeu por seguir, ${nick}! 💜`;
+  t.classList.add('on');
+  clearTimeout(thanksTimer);
+  thanksTimer = setTimeout(() => t.classList.remove('on'), 3000);
+}
+const CONFETTI_COLORS = ['#ffd23f', '#ff5fa2', '#3ddc84', '#3fd7ff', '#8b5cf6', '#ff8a3d'];
+function confetti(n = 90) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 1080 + 'px';
+    c.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    c.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+    c.style.setProperty('--r', (Math.random() * 1080 - 540) + 'deg');
+    c.style.setProperty('--d', (2.2 + Math.random() * 1.8) + 's');
+    c.style.animationDelay = Math.random() * 0.8 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5000);
+  }
+}
+function goalReached(m) {
+  if (opts.showFollowGoal === false) return;
+  const p = document.getElementById('party');
+  document.getElementById('partyText').textContent = `${m.goal} seguidores! Próxima: ${m.next}`;
+  p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
+  confetti();
+  setTimeout(confetti, 1500);
+}
+
 function connect() {
   ws = new WebSocket(`ws://${location.host}`);
   ws.onmessage = e => {
@@ -157,9 +240,18 @@ function connect() {
       current = m.status.activeGame;
       document.getElementById('game').src = `/games/${current}.html`;
       now.style.display = current === 'roblox' ? 'none' : '';
+      renderGoal();
     } else if (m.type === 'overlay:settings') {
       opts = m.settings;
       if (lastMusic) applyMusic(lastMusic);
+      renderGoal();
+    } else if (m.type === 'followgoal:state') {
+      goalState = m;
+      renderGoal();
+    } else if (m.type === 'follow') {
+      if (opts.showFollowGoal !== false) followThanks(m.user.nickname);
+    } else if (m.type === 'followgoal:reached') {
+      goalReached(m);
     } else if (m.type === 'music:state') {
       applyMusic(m.music);
     } else if ((m.type === 'roblox:top' && m.newFirst) || m.type === 'sound:test') {

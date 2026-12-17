@@ -64,6 +64,11 @@ export class RobloxBridgeGame {
     this.push({ type: 'music', ...this.music });
   }
 
+  // Meta de seguidores batida: todo mundo dança junto + confete na pista
+  party(text, seconds = 15) {
+    this.push({ type: 'party', text, seconds });
+  }
+
   resetRanking() {
     this.totals.clear();
     this.lastTopKey = '';

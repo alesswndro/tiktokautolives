@@ -44,6 +44,7 @@
   .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; border-radius: 7px; color: var(--muted); }
   .seg button:hover { background: var(--card2); color: var(--text); }
   .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  #games { flex-wrap: wrap; } #games button { flex: 1 1 auto; white-space: nowrap; }
 
   /* chave liga/desliga */
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
@@ -181,6 +182,20 @@
   </section>
 
   <section class="card">
+    <h2>Meta de seguidores</h2>
+    <label class="toggle"><span>Mostrar a meta<small>Barra na tela + agradecimento a cada follow</small></span>
+      <input type="checkbox" data-opt="showFollowGoal"><span class="sw"></span></label>
+    <div class="now" style="margin:6px 0 0"><span>Nesta live</span><b id="goalNow">0 / 10 seguidores</b></div>
+    <div class="field">Primeira meta <input id="goalStart" type="number" min="1" onchange="setOpt({ followGoalStart: this.value })"></div>
+    <div class="field">Depois sobe de <input id="goalStep" type="number" min="1" onchange="setOpt({ followGoalStep: this.value })"></div>
+    <div class="btns" style="margin-top:10px">
+      <button onclick="send({action:'sim:follow'})">➕ Simular follow</button>
+      <button onclick="confirm('Zerar a contagem de seguidores desta live?') && send({action:'followgoal:reset'})">Zerar meta</button>
+    </div>
+    <div class="hint">Bateu a meta: festa na tela e, no Roblox, todo mundo dança junto com confete.</div>
+  </section>
+
+  <section class="card">
     <h2>Som</h2>
     <div class="btns">
       <button id="soundBtn" onclick="togglePreviewSound()">🔊 Ouvir som na prévia</button>
@@ -258,7 +273,7 @@ function renderStatus(s) {
     ${s.events ? `<div style="font-size:12px;color:var(--dim)">${Object.entries(s.eventTypes || {}).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</div>` : ''}
     <div>Simulador: <b>${s.simulator ? 'ligado' : 'desligado'}</b></div>`;
   $('robloxBox').style.display = s.activeGame === 'roblox' ? 'block' : 'none';
-  $('skipRound').style.display = s.activeGame === 'guess-flag' ? '' : 'none';
+  $('skipRound').style.display = ['guess-flag', 'quick-math'].includes(s.activeGame) ? '' : 'none';
   $('rbxUrl').textContent = location.origin;
   $('rbxKey').textContent = s.robloxKey || '';
   $('games').innerHTML = s.games.map(g => `<button class="${g.id === s.activeGame ? 'on' : ''}"
@@ -286,7 +301,13 @@ function connect() {
     const m = JSON.parse(e.data);
     switch (m.type) {
       case 'status': renderStatus(m.status); break;
-      case 'overlay:settings': settings = m.settings; renderMode(); if (lastMusic) renderAmbientList(lastMusic); break;
+      case 'overlay:settings':
+        settings = m.settings; renderMode(); if (lastMusic) renderAmbientList(lastMusic);
+        if (document.activeElement !== $('goalStart')) $('goalStart').value = settings.followGoalStart;
+        if (document.activeElement !== $('goalStep')) $('goalStep').value = settings.followGoalStep;
+        break;
+      case 'followgoal:state': $('goalNow').textContent = `${m.count} / ${m.goal} seguidores`; break;
+      case 'followgoal:reached': log(`<span class="ok">🎉 Meta de ${m.goal} seguidores batida! Próxima: ${m.next}</span>`); break;
       case 'music:state': renderMusic(m.music); break;
       case 'roblox:status':
         $('robloxStatus').innerHTML = m.connected

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Conta Rápida</title>
+<style>
+  @font-face { font-family: 'Fredoka'; font-weight: 500; src: url('/fonts/fredoka-latin-500-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Fredoka'; font-weight: 600; src: url('/fonts/fredoka-latin-600-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'Fredoka'; font-weight: 700; src: url('/fonts/fredoka-latin-700-normal.woff2') format('woff2'); }
+  :root {
+    --ink: #2a1458;          /* contorno e sombra "dura" */
+    --paper: #fffdf7;
+    --yellow: #ffd23f; --pink: #ff5fa2; --green: #3ddc84; --cyan: #3fd7ff; --red: #ff4d4d; --purple: #7b4dff;
+    --shadow: 0 12px 0 var(--ink);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body { font-family: 'Fredoka', 'Segoe UI', sans-serif; font-weight: 600; color: var(--ink); position: relative;
+         background: linear-gradient(160deg, #0f9bff 0%, #3d5afe 45%, #8b3dff 100%); }
+
+  /* Formas flutuando no fundo */
+  .bg-shape { position: absolute; border-radius: 50%; background: #ffffff1c; animation: float 14s ease-in-out infinite alternate; }
+  .bg-shape.sq { border-radius: 28px; }
+  @keyframes float { to { transform: translate(var(--fx), var(--fy)) rotate(var(--fr)); } }
+
+  /* Texto com contorno grosso e sombra dura */
+  .outline { color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 0 9px 0 var(--ink); }
+
+  header { position: absolute; top: 74px; left: 0; right: 0; text-align: center; }
+  h1 { font-size: 84px; font-weight: 700; letter-spacing: 5px; font-kerning: none; line-height: 1; }
+  .badges { display: flex; justify-content: center; gap: 18px; margin-top: 26px; }
+  .badge { background: var(--yellow); border: 6px solid var(--ink); box-shadow: 0 7px 0 var(--ink); border-radius: 40px;
+           padding: 6px 28px; font-size: 36px; font-weight: 700; }
+  .badge.alt { background: var(--cyan); }
+
+  /* Cartão da bandeira */
+  .card { position: absolute; left: 90px; right: 90px; top: 340px; height: 600px; background: var(--paper);
+          border: 9px solid var(--ink); border-radius: 56px; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; }
+  .card::before { content: ''; position: absolute; inset: 18px; border-radius: 40px; border: 5px dashed #2a145822; }
+  .question { font-size: 150px; font-weight: 700; letter-spacing: 4px; white-space: nowrap; color: var(--ink); line-height: 1; }
+  .question.small { font-size: 118px; }
+  .question.pop { animation: flagPop .6s cubic-bezier(.3,1.6,.5,1); }
+  .question .eq { color: #7b4dff; }
+  .answer { position: absolute; bottom: 90px; left: 0; right: 0; text-align: center; font-size: 96px; font-weight: 700; color: #fff; opacity: 0;
+            -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); transition: opacity .3s; }
+  .card.solved .answer { opacity: 1; animation: tilePop .5s cubic-bezier(.3,1.8,.5,1); }
+  .card.solved .question { transform: translateY(-80px); transition: transform .4s; }
+  .level { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); background: var(--pink); border: 6px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
+           border-radius: 30px; padding: 2px 26px; font-size: 32px; font-weight: 700; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+  .flag { width: 700px; height: 466px; object-fit: cover; border: 8px solid var(--ink); border-radius: 30px; box-shadow: 0 10px 0 var(--ink);
+          transform: rotate(-2deg); background: #eee; }
+  .flag.pop { animation: flagPop .6s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes flagPop { from { transform: rotate(-12deg) scale(.4); opacity: 0; } }
+  .card.solved { background: #e9fff1; }
+  .card.solved .flag { animation: wiggle .5s ease-in-out 2; }
+  @keyframes wiggle { 25% { transform: rotate(3deg) scale(1.04); } 75% { transform: rotate(-5deg) scale(1.04); } }
+
+  /* Cronômetro redondo no canto do cartão */
+  .timer { position: absolute; right: -36px; top: -46px; width: 160px; height: 160px; border-radius: 50%; border: 9px solid var(--ink);
+           box-shadow: 0 9px 0 var(--ink); background: conic-gradient(var(--tc, var(--green)) calc(var(--p, 1) * 360deg), #fff 0);
+           display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .timer span { width: 104px; height: 104px; border-radius: 50%; background: var(--paper); border: 6px solid var(--ink);
+                display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 700; }
+  .timer.hurry { --tc: var(--red); animation: shake .4s ease-in-out infinite; }
+  @keyframes shake { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+
+  /* Dica em quadradinhos */
+  .hint { position: absolute; top: 1000px; left: 30px; right: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 34px; }
+  .word { display: flex; gap: 8px; }
+  .tile { width: var(--ts); height: calc(var(--ts) * 1.12); border-radius: 18px; border: 6px solid var(--ink); box-shadow: 0 7px 0 var(--ink);
+          background: #ffffffcc; display: flex; align-items: center; justify-content: center; font-size: calc(var(--ts) * .62); font-weight: 700; text-transform: uppercase; }
+  .tile.on { background: var(--yellow); animation: tilePop .4s cubic-bezier(.3,1.8,.5,1); }
+  .tile.answer { background: var(--green); color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+  @keyframes tilePop { from { transform: scale(.3) rotate(-20deg); } }
+  .waiting { font-size: 52px; }
+
+  /* Quem acertou nesta rodada */
+  .winners { position: absolute; top: 1175px; left: 40px; right: 40px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 70px; }
+  .chip { display: flex; align-items: center; gap: 10px; background: var(--green); border: 5px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
+          border-radius: 40px; padding: 4px 18px 4px 4px; font-size: 30px; animation: tilePop .4s cubic-bezier(.3,1.8,.5,1); max-width: 320px; }
+  .chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+
+  /* Ranking */
+  .board { position: absolute; top: 1320px; left: 90px; right: 90px; background: var(--paper); border: 9px solid var(--ink); border-radius: 48px;
+           box-shadow: var(--shadow); padding: 60px 34px 18px; }
+  .board-title { position: absolute; top: -40px; left: 50%; transform: translateX(-50%); background: var(--pink); border: 7px solid var(--ink);
+                 box-shadow: 0 7px 0 var(--ink); border-radius: 40px; padding: 4px 36px; font-size: 44px; font-weight: 700; white-space: nowrap; color: #fff;
+                 -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+  .row { display: flex; align-items: center; gap: 18px; padding: 5px 12px; border-radius: 26px; font-size: 40px; }
+  .row:nth-child(odd) { background: #2a14580d; }
+  .row .pos { width: 64px; text-align: center; font-size: 44px; }
+  .row .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .pts { background: var(--yellow); border: 5px solid var(--ink); border-radius: 30px; padding: 0 20px; font-weight: 700; box-shadow: 0 5px 0 var(--ink); }
+  .row.empty { justify-content: center; color: #2a145888; }
+  .avatar { width: 58px; height: 58px; border-radius: 50%; border: 5px solid var(--ink); background: var(--cyan) center/cover;
+            display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; color: #fff; flex-shrink: 0; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* Notificações */
+  #toasts { position: absolute; top: 345px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 20; pointer-events: none; }
+  .toast { background: var(--green); border: 7px solid var(--ink); box-shadow: 0 9px 0 var(--ink); border-radius: 50px; padding: 12px 38px;
+           font-size: 44px; font-weight: 700; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: toast 3s forwards; white-space: nowrap; }
+  .toast.gift { background: var(--pink); }
+  @keyframes toast { 0% { transform: scale(.2) rotate(-8deg); opacity: 0 } 10% { transform: scale(1.1) rotate(2deg); opacity: 1 } 16% { transform: scale(1) rotate(0) }
+                     85% { opacity: 1 } 100% { opacity: 0; transform: translateY(-40px) } }
+
+  .confetti { position: absolute; top: -40px; width: 22px; height: 30px; border: 4px solid var(--ink); border-radius: 6px; z-index: 30;
+              animation: fall var(--d) cubic-bezier(.3,.6,.6,1) forwards; }
+  @keyframes fall { to { transform: translate(var(--dx), 2000px) rotate(var(--r)); } }
+  /* painel: "Avisos na tela" desligado */
+  body.no-toasts #toasts { display: none; }
+</style>
+</head>
+<body>
+  <div id="shapes"></div>
+
+  <header>
+    <h1 class="outline">CONTA RÁPIDA</h1>
+    <div class="badges">
+      <div class="badge" id="roundBadge">RODADA 1</div>
+      <div class="badge alt">💬 Mande o resultado no chat!</div>
+    </div>
+  </header>
+
+  <div class="card" id="card">
+    <div class="level" id="level">FÁCIL</div>
+    <div class="question" id="question">...</div>
+    <div class="answer" id="answer"></div>
+    <div class="timer" id="timer"><span id="timerNum">--</span></div>
+  </div>
+
+  <div class="hint" id="hint"><div class="waiting outline">Os 3 primeiros pontuam!</div></div>
+  <div class="winners" id="winners"></div>
+
+  <div class="board">
+    <div class="board-title">🏆 RANKING</div>
+    <div id="board"></div>
+  </div>
+
+  <div id="toasts"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const MEDALS = ['🥇', '🥈', '🥉', '4º', '5º'];
+const COLORS = ['#ffd23f', '#ff5fa2', '#3ddc84', '#3fd7ff', '#7b4dff', '#ff8a3d'];
+let endsAt = 0, total = 15, lastRound = 0;
+const LEVELS = ['FÁCIL', 'MÉDIO', 'DIFÍCIL', 'INSANO'];
+
+// fundo com formas aleatórias
+$('shapes').innerHTML = Array.from({ length: 14 }, (_, i) => {
+  const s = 80 + Math.random() * 220;
+  return `<div class="bg-shape ${i % 3 === 0 ? 'sq' : ''}" style="width:${s}px;height:${s}px;left:${Math.random() * 1000 - 60}px;top:${Math.random() * 1900 - 60}px;
+    --fx:${Math.random() * 160 - 80}px;--fy:${Math.random() * 160 - 80}px;--fr:${Math.random() * 90 - 45}deg;animation-delay:-${(Math.random() * 14).toFixed(1)}s"></div>`;
+}).join('');
+
+function avatarHtml(u) {
+  const letter = esc(([...String(u.nickname || '?')].find(c => /\p{L}|\p{N}/u.test(c)) || '?').toUpperCase());
+  return `<span class="avatar" data-src="${esc(u.avatar || '')}">${letter}</span>`;
+}
+// foto de perfil carrega por cima da inicial (se falhar, fica a inicial)
+function loadAvatars(root) {
+  root.querySelectorAll('.avatar[data-src]:not([data-src=""])').forEach(el => {
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { el.textContent = ''; el.appendChild(img); };
+    img.src = el.dataset.src;
+    el.removeAttribute('data-src');
+  });
+}
+
+function renderWinners(winners) {
+  $('winners').innerHTML = winners.map((w, i) => `<div class="chip">${avatarHtml(w)}<b>${MEDALS[i] || ''} ${esc(w.nickname)}</b></div>`).join('');
+  loadAvatars($('winners'));
+}
+
+function renderBoard(top) {
+  $('board').innerHTML = top.length ? top.map((u, i) => `
+    <div class="row"><span class="pos">${MEDALS[i]}</span>${avatarHtml(u)}<span class="name">${esc(u.nickname)}</span><span class="pts">${u.points}</span></div>`).join('')
+    : '<div class="row empty">Ninguém pontuou ainda. Seja o primeiro!</div>';
+  loadAvatars($('board'));
+}
+
+function toast(text, cls = '') {
+  const box = $('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = text;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), 3000);
+}
+
+function confetti(n = 60) {
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 1080 + 'px';
+    c.style.background = COLORS[i % COLORS.length];
+    c.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+    c.style.setProperty('--r', (Math.random() * 1080 - 540) + 'deg');
+    c.style.setProperty('--d', (2 + Math.random() * 1.5) + 's');
+    c.style.animationDelay = Math.random() * 0.4 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4200);
+  }
+}
+
+setInterval(() => {
+  const t = $('timer');
+  if (!endsAt) { t.classList.remove('hurry'); t.style.setProperty('--p', 0); $('timerNum').textContent = '✓'; return; }
+  const left = Math.max(0, endsAt - Date.now()) / 1000;
+  t.style.setProperty('--p', left / total);
+  $('timerNum').textContent = Math.ceil(left);
+  t.classList.toggle('hurry', left <= 5);
+}, 200);
+
+let goalOn = true; // com a meta ligada, o agradecimento aparece na barra da meta
+function connect() {
+  const ws = new WebSocket(`ws://${location.host}`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'overlay:settings') { document.body.classList.toggle('no-toasts', !m.settings.showToasts); goalOn = m.settings.showFollowGoal !== false; }
+    if (m.type === 'math:round' && m.round) {
+      const r = m.round;
+      if (r.number !== lastRound) {
+        lastRound = r.number;
+        const q = $('question');
+        q.innerHTML = `${esc(r.question)} <span class="eq">= ?</span>`;
+        q.classList.toggle('small', r.question.length > 9);
+        q.classList.remove('pop'); void q.offsetWidth; q.classList.add('pop');
+        $('card').classList.remove('solved');
+        $('level').textContent = LEVELS[r.level] || '';
+        $('hint').innerHTML = '<div class="waiting outline">Os 3 primeiros pontuam!</div>';
+      }
+      $('roundBadge').textContent = `RODADA ${r.number}`;
+      endsAt = r.endsAt; total = r.totalSeconds;
+      if (r.winners.length !== $('winners').children.length) renderWinners(r.winners);
+    } else if (m.type === 'math:end') {
+      endsAt = 0;
+      $('answer').textContent = `= ${m.answer}`;
+      $('card').classList.add('solved');
+      $('hint').innerHTML = `<div class="waiting outline">${m.winners.length ? 'Boa!' : 'Ninguém acertou!'}</div>`;
+      renderWinners(m.winners);
+      if (m.winners.length) confetti();
+    } else if (m.type === 'math:correct') {
+      toast(`${MEDALS[m.position - 1] || '✔'} ${m.user.nickname} acertou! +${m.points}`);
+    } else if (m.type === 'gift:bonus') {
+      toast(`🎁 ${m.user.nickname} mandou ${m.count}x ${m.giftName}! +${m.bonus}`, 'gift');
+    } else if (m.type === 'music:changed') {
+      toast(`🎵 Votação: ${m.user.nickname} pulou a música!`, 'gift');
+    } else if (m.type === 'follow') {
+      !goalOn && toast(`💜 ${m.user.nickname} seguiu!`, 'gift');
+    } else if (m.type === 'leaderboard') {
+      renderBoard(m.top);
+    } else if (m.type === 'game:stopped') {
+      endsAt = 0;
+      $('hint').innerHTML = '<div class="waiting outline">Jogo pausado</div>';
+    }
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+connect();
+</script>
+</body>
+</html>

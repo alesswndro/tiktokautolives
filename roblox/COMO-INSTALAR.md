@@ -65,6 +65,7 @@ No começo do script `PistaDeDanca`:
 
 - `FREE_DANCE`: a dança de quem entra comentando.
 - `GIFT_DANCES`: cada presente faz uma dança. Em `gifts` vai o **nome** do presente (inglês e/ou português) ou o **ID** (número). O painel mostra nome, moedas e ID de cada presente que chega, inclusive na live real.
+- `PARTY`: quando a meta de seguidores é batida, todo mundo faz a mesma dança por 15s com confete na pista. `dance = 1` é a 1ª dança de `FREE_DANCES`.
 - Pra usar um emote do Marketplace: copie o número da URL (`roblox.com/catalog/`**`NUMERO`**`/nome`) e use `emoteId = NUMERO`.
 
 Emotes de outros criadores usam o **plano B** (equipa o emote no avatar e usa `PlayEmote`). O Output mostra `Plano B funcionou` ou o motivo de ter falhado.

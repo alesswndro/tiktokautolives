@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { GuessFlagGame } from './games/guessFlag.js';
 import { RobloxBridgeGame } from './games/robloxBridge.js';
+import { QuickMathGame } from './games/quickMath.js';
 import crypto from 'node:crypto';
 import { Leaderboard } from './leaderboard.js';
 import { MusicPlayer } from './music.js';
@@ -50,18 +51,58 @@ const DEFAULT_SETTINGS = {
   showNowPlaying: true, // pílula "tocando agora" no topo (fora do modo Roblox)
   showCatalog: true, // catálogo pequeno no canto
   showToasts: true, // avisos (entrou, presente, acertou...)
+  showFollowGoal: true, // barra "META DE SEGUIDORES"
+  followGoalStart: 10, // primeira meta
+  followGoalStep: 10, // quanto a meta sobe depois de batida
 };
 let settings = { ...DEFAULT_SETTINGS };
 try { Object.assign(settings, JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))); } catch { /* primeira vez */ }
 function updateSettings(patch = {}) {
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in patch) settings[k] = patch[k];
+  settings.followGoalStart = clampInt(settings.followGoalStart, 1, 100000, 10);
+  settings.followGoalStep = clampInt(settings.followGoalStep, 1, 100000, 10);
   try {
     fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true });
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2));
   } catch (e) { console.error('não salvei as opções do overlay:', e.message); }
   if ('musicMode' in patch || 'ambientFile' in patch) music.setMode(settings.musicMode, settings.ambientFile);
+  // meta atual nunca fica abaixo da inicial nem já batida
+  if ('followGoalStart' in patch && followers.size < settings.followGoalStart) followGoal = settings.followGoalStart;
   broadcast({ type: 'overlay:settings', settings });
+  emitFollowGoal();
 }
+function clampInt(v, min, max, def) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+}
+
+// ---------- Meta de seguidores ----------
+// Cada follow novo (1 por pessoa por sessão) enche a barra. Bateu: festa no overlay e no Roblox, e a meta sobe.
+const followers = new Set();
+let followGoal = 0;
+function followGoalState() {
+  return { type: 'followgoal:state', count: followers.size, goal: followGoal };
+}
+function emitFollowGoal() { broadcast(followGoalState()); }
+function onFollow(user) {
+  if (followers.has(user.uniqueId)) return; // o TikTok às vezes manda o mesmo follow duas vezes
+  followers.add(user.uniqueId);
+  console.log(`[seguiu] ${user.uniqueId}`);
+  broadcast({ type: 'follow', user, count: followers.size, goal: followGoal });
+  if (followers.size >= followGoal) {
+    const reached = followGoal;
+    while (followGoal <= followers.size) followGoal += settings.followGoalStep;
+    broadcast({ type: 'followgoal:reached', goal: reached, next: followGoal });
+    if (game?.id === 'roblox') roblox.party(`🎉 META DE ${reached} SEGUIDORES BATIDA!`);
+  }
+  emitFollowGoal();
+}
+function resetFollowGoal() {
+  followers.clear();
+  followGoal = settings.followGoalStart;
+  emitFollowGoal();
+}
+followGoal = settings.followGoalStart;
 music.mode = settings.musicMode;
 music.ambientFile = settings.ambientFile;
 
@@ -77,6 +118,14 @@ register(new GuessFlagGame({
   onState: evt => {
     broadcast(evt);
     if (evt.type === 'round:end') broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
+  },
+}));
+
+register(new QuickMathGame({
+  roundSeconds: Number(process.env.MATH_SECONDS) || 15,
+  onState: evt => {
+    broadcast(evt);
+    if (evt.type === 'math:end') broadcast({ type: 'leaderboard', top: leaderboard.top(5) });
   },
 }));
 
@@ -219,7 +268,7 @@ async function connectTikTok(username) {
     onLike(toUser(d.user), num(d.likeCount, d.count) || 1);
   });
   connection.on(WebcastEvent.ROOM_USER, d => setStatus({ viewers: num(d.viewerCount, d.total) ?? status.viewers }));
-  connection.on(WebcastEvent.FOLLOW, d => broadcast({ type: 'follow', user: toUser(d.user) }));
+  connection.on(WebcastEvent.FOLLOW, d => onFollow(toUser(d.user)));
   connection.on(WebcastEvent.DISCONNECTED, () => scheduleReconnect(username));
   connection.on(WebcastEvent.STREAM_END, () => {
     setStatus({ tiktok: 'live encerrada' });
@@ -282,10 +331,15 @@ function simTick() {
     const [giftName, diamonds] = pick([['Rose', 1], ['Rose', 1], ['Rose', 1], ['Donut', 30], ['Presente de teste (99)', 99]]);
     return onGift(user, giftName, diamonds, 1);
   }
+  if (r < 0.08) return onFollow(user);
   if (r < 0.2) return onLike(user, 1 + Math.floor(Math.random() * 5));
   if (game?.id === 'guess-flag') {
     const correct = game.round && Math.random() < 0.25 ? game.round.name : null;
     return onChat(user, correct || pick(FAKE_WRONG));
+  }
+  if (game?.id === 'quick-math') {
+    const right = game.round && Math.random() < 0.3 ? String(game.round.answer) : null;
+    return onChat(user, right || String(Math.floor(Math.random() * 100)));
   }
   if (game?.id === 'roblox') {
     // contas públicas conhecidas do Roblox, pra testar com avatares que existem de verdade
@@ -333,6 +387,11 @@ function handleCommand(cmd) {
     case 'music:requestcost': return music.setRequestCost(cmd.value);
     case 'music:showcatalog': return music.showCatalog(true);
     case 'overlay:settings': return updateSettings(cmd.settings);
+    case 'followgoal:reset': return resetFollowGoal();
+    case 'sim:follow': {
+      const n = `seguidor_${Math.floor(Math.random() * 100000)}`;
+      return onFollow({ uniqueId: n, nickname: n, avatar: null });
+    }
     case 'leaderboard:reset':
       leaderboard.reset();
       roblox.resetRanking();
@@ -411,6 +470,7 @@ wss.on('connection', ws => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'status', status }));
   ws.send(JSON.stringify({ type: 'overlay:settings', settings }));
+  ws.send(JSON.stringify(followGoalState()));
   ws.send(JSON.stringify({ type: 'leaderboard', top: leaderboard.top(5) }));
   ws.send(JSON.stringify({ type: 'music:state', music: music.publicState() }));
   for (const msg of game?.snapshot?.() ?? []) ws.send(JSON.stringify(msg));
@@ -421,7 +481,7 @@ wss.on('connection', ws => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  Versão:  2026-12-17 (painel novo)`);
+  console.log(`\n  Versão:  2026-12-17b (meta de seguidores + conta rápida)`);
   console.log(`  Painel:  http://localhost:${PORT}`);
   console.log(`  Overlay: http://localhost:${PORT}/overlay.html  (use como fonte de navegador 1080x1920)\n`);
   if (process.env.TIKTOK_USERNAME) connectTikTok(process.env.TIKTOK_USERNAME);

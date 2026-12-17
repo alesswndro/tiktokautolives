@@ -18,6 +18,13 @@ Instalação passo a passo: [roblox/COMO-INSTALAR.md](roblox/COMO-INSTALAR.md)
 O chat digita o nome do país; o primeiro a acertar leva mais pontos e o ranking aparece na tela. Presentes viram pontos no ranking.
 Visual colorido com contornos grossos, cronômetro redondo, dica em quadradinhos e confete quando alguém acerta.
 
+### Conta Rápida
+Aparece uma conta (`7 × 8 = ?`) e o chat manda só o número. Os 3 primeiros a acertar pontuam (10, 6, 4) e a rodada acaba. A dificuldade sobe aos poucos: fácil, médio, difícil e insano, e volta pro fácil a cada 30 rodadas. Rodada de 15s (`MATH_SECONDS`). Usa o mesmo ranking da bandeira.
+
+## Meta de seguidores
+
+Barra "💜 META: 7/10 SEGUIDORES" na tela, com "valeu por seguir, fulano!" a cada follow. Bateu a meta: faixa grande com confete e, no Roblox, todo mundo faz a mesma dança por 15s com confete na pista (a dança é `PARTY` no script). Depois a meta sobe. A primeira meta, quanto ela sobe e o botão de ligar e desligar ficam no painel. Cada pessoa conta uma vez por sessão do programa.
+
 ## Música da live
 
 No painel, escolha o modo: **Playlist** (tudo abaixo), **Ambiente** (uma música só, repetindo, sem comandos nem catálogo) ou **Sem música**. A área "O que aparece no overlay", à direita da prévia, liga e desliga a música no topo, o catálogo e os avisos. As escolhas ficam salvas.
@@ -71,8 +78,9 @@ Variáveis opcionais:
 |---|---|
 | `TIKTOK_USERNAME` | conecta automaticamente ao iniciar |
 | `EULER_API_KEY` | chave do serviço de assinatura usado pela lib (sem ela, limite baixo de conexões) |
-| `GAME` | jogo inicial: `roblox` (padrão) ou `guess-flag` |
+| `GAME` | jogo inicial: `roblox` (padrão), `guess-flag` ou `quick-math` |
 | `ROUND_SECONDS` | duração da rodada da bandeira (padrão 25) |
+| `MATH_SECONDS` | duração da rodada da Conta Rápida (padrão 15) |
 | `MUSIC_REQUEST_COST` | rosas por pedido de música (padrão 5; também ajustável no painel) |
 | `MUSIC_SKIP_VOTES` | votos de `!pular` pra trocar a música (padrão 5; também ajustável no painel) |
 | `AUTOSTART=0` | não iniciar o jogo sozinho |

@@ -52,6 +52,11 @@ local GIFT_DANCES = {
 	{ icon = "🌹", title = "Rosa", gifts = { "Rose", "Rosa" }, dance = { name = "Passinho do Jamal", emoteId = 72000852005319 } },
 }
 
+-- META DE SEGUIDORES BATIDA (o programa avisa): todo mundo faz a mesma dança por alguns
+-- segundos, com confete caindo na pista, e depois volta cada um pra sua dança.
+-- "dance" = posição na lista FREE_DANCES (1 = a primeira).
+local PARTY = { dance = 1 }
+
 -- PÓDIO: os 3 maiores presenteadores da live (soma de moedas, quem calcula é o programa).
 -- Ficam lá em cima enquanto estiverem no top 3. Novo TOP 1 ganha câmera, fogo e brilho.
 local PODIUM = {
@@ -460,6 +465,28 @@ sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 120, 255), Color3.fromRGB(
 sparkle.Enabled = false
 sparkle.Parent = sparklePart
 
+-- Confete da meta de seguidores: cai sobre a pista inteira
+local confettiPart = part({ Name = "Confete", Size = Vector3.new(44, 1, 34), Position = Vector3.new(0, FLOOR_TOP + 30, -30), Transparency = 1, CanCollide = false })
+local confetti = Instance.new("ParticleEmitter")
+confetti.EmissionDirection = Enum.NormalId.Bottom
+confetti.Rate = 120
+confetti.Lifetime = NumberRange.new(4, 6)
+confetti.Speed = NumberRange.new(5, 9)
+confetti.SpreadAngle = Vector2.new(25, 25)
+confetti.Size = NumberSequence.new(0.35)
+confetti.Rotation = NumberRange.new(0, 360)
+confetti.RotSpeed = NumberRange.new(-200, 200)
+confetti.LightEmission = 0.2
+confetti.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 210, 63)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 95, 162)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(61, 220, 132)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(63, 215, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(139, 92, 246)),
+})
+confetti.Enabled = false
+confetti.Parent = confettiPart
+
 -- Quem o celular da live deve focar (o script da câmera lê isto)
 local focus = ReplicatedStorage:FindFirstChild("PistaFocus") or Instance.new("ObjectValue")
 focus.Name = "PistaFocus"
@@ -747,7 +774,10 @@ local function playEmote(d, dance)
 	return true
 end
 
-function playDance(d, dance)
+function playDance(d, dance, keepCurrent)
+	if not keepCurrent then
+		d.currentDance = dance -- a festa da meta usa isto pra devolver a dança de cada um
+	end
 	if d.track then
 		d.track:Stop(0.3)
 		d.track = nil
@@ -755,7 +785,7 @@ function playDance(d, dance)
 	if dance.emoteId and not dance.animationId then
 		if dance.broken or not playEmote(d, dance) then
 			dance.broken = true -- não tenta de novo a cada presente
-			return playDance(d, { name = dance.name, animationId = BACKUP_DANCE_ID, speed = 1.6 })
+			return playDance(d, { name = dance.name, animationId = BACKUP_DANCE_ID, speed = 1.6 }, true)
 		end
 		return
 	end
@@ -1328,6 +1358,32 @@ local function hearts(d, count)
 	end
 end
 
+local partyToken = 0
+local function startParty(ev)
+	partyToken += 1
+	local token = partyToken
+	local seconds = math.clamp(tonumber(ev.seconds) or 15, 3, 60)
+	local dance = FREE_DANCES[PARTY.dance] or FREE_DANCES[1]
+	setStatus(ev.text or "🎉 META BATIDA!")
+	confetti.Enabled = true
+	if dance then
+		for _, d in pairs(dancers) do
+			task.spawn(playDance, d, dance, true)
+		end
+	end
+	task.delay(seconds, function()
+		if token ~= partyToken then
+			return -- outra festa começou no meio: ela que termina
+		end
+		confetti.Enabled = false
+		for _, d in pairs(dancers) do
+			if d.currentDance then
+				task.spawn(playDance, d, d.currentDance, true)
+			end
+		end
+	end)
+end
+
 local function applyGift(d, ev)
 	d.lastActive = os.clock()
 	d.vip = true -- presente = lugar garantido
@@ -1421,6 +1477,8 @@ local function handleEvent(ev, replay)
 	elseif ev.type == "like" and d then
 		d.lastActive = os.clock()
 		hearts(d, ev.count or 1)
+	elseif ev.type == "party" then
+		startParty(ev)
 	end
 end
 
